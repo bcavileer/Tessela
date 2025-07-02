@@ -1,0 +1,101 @@
+# Geometric Tiling Visualizer
+
+## Overview
+
+This is a full-stack TypeScript web application that allows users to create and visualize geometric tilings. The application features an interactive canvas where users can explore different types of mathematical tilings (square, triangular, hexagonal, etc.) with customizable parameters like zoom, pan, rotation, and color schemes.
+
+## System Architecture
+
+### Frontend Architecture
+- **Framework**: React with TypeScript
+- **Build Tool**: Vite for fast development and optimized builds
+- **UI Components**: Radix UI primitives with shadcn/ui styling system
+- **Styling**: Tailwind CSS with CSS variables for theming
+- **State Management**: React hooks for local state
+- **Data Fetching**: TanStack Query for server state management
+- **Routing**: Wouter for lightweight client-side routing
+
+### Backend Architecture
+- **Runtime**: Node.js with Express.js
+- **Language**: TypeScript with ES modules
+- **Database**: PostgreSQL with Drizzle ORM
+- **Database Provider**: Neon Database (serverless PostgreSQL)
+- **Session Management**: connect-pg-simple for PostgreSQL session storage
+- **Development**: Hot module replacement with Vite integration
+
+### Canvas Rendering
+- **Graphics**: HTML5 Canvas API for high-performance 2D rendering
+- **Algorithms**: Custom tiling algorithms for mathematical patterns
+- **Interactions**: Mouse/touch support for pan, zoom, and rotation
+- **Performance**: Optimized rendering with requestAnimationFrame
+
+## Key Components
+
+### Core Application Components
+1. **TilingCanvas**: Main canvas component handling rendering and user interactions
+2. **TilingControls**: UI controls for zoom, pan, rotation, and export functionality
+3. **TilingSidebar**: Pattern selection and information display
+4. **TilingRenderer**: Core rendering engine with mathematical tiling algorithms
+
+### Data Layer
+1. **Storage Interface**: Abstracted storage layer with in-memory implementation
+2. **Schema**: Drizzle schema definitions for user management
+3. **Database**: PostgreSQL integration ready for production deployment
+
+### UI System
+1. **Component Library**: Complete shadcn/ui implementation
+2. **Theming**: CSS variable-based theming system
+3. **Responsive Design**: Mobile-first approach with breakpoint utilities
+
+## Data Flow
+
+1. **User Interaction**: User selects tiling type and adjusts parameters
+2. **State Management**: React state updates trigger re-renders
+3. **Canvas Rendering**: TilingRenderer processes mathematical algorithms
+4. **Performance Optimization**: Canvas updates use requestAnimationFrame
+5. **Export Functionality**: Canvas data can be exported as PNG images
+
+## External Dependencies
+
+### Core Dependencies
+- **@neondatabase/serverless**: Serverless PostgreSQL database connection
+- **drizzle-orm**: Type-safe database ORM with PostgreSQL support
+- **@tanstack/react-query**: Server state management and caching
+- **@radix-ui/***: Accessible UI primitive components
+- **tailwindcss**: Utility-first CSS framework
+
+### Development Dependencies
+- **vite**: Fast build tool and development server
+- **tsx**: TypeScript execution for Node.js
+- **esbuild**: Fast JavaScript bundler for production builds
+
+## Deployment Strategy
+
+### Development Environment
+- **Frontend**: Vite dev server with hot module replacement
+- **Backend**: tsx with automatic restart on file changes
+- **Database**: Neon serverless PostgreSQL with connection pooling
+
+### Production Build
+- **Frontend**: Vite builds optimized static assets to `dist/public`
+- **Backend**: esbuild bundles server code to `dist/index.js`
+- **Database**: Drizzle migrations handle schema changes
+- **Deployment**: Single build command creates production-ready application
+
+### Environment Configuration
+- **DATABASE_URL**: Required environment variable for PostgreSQL connection
+- **NODE_ENV**: Controls development vs production behavior
+- **Session Management**: PostgreSQL-backed sessions for user state
+
+## Changelog
+
+```
+Changelog:
+- July 02, 2025. Initial setup
+```
+
+## User Preferences
+
+```
+Preferred communication style: Simple, everyday language.
+```

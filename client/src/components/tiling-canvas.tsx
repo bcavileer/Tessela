@@ -1,0 +1,253 @@
+import { useEffect, useRef, useState, useCallback } from 'react';
+import { useCanvas } from '@/hooks/use-canvas';
+import { TilingRenderer } from '@/lib/tiling-algorithms';
+import { TilingState, CanvasState } from '@/types/tiling';
+import { Button } from '@/components/ui/button';
+import { ZoomIn, ZoomOut, Maximize, MousePointer } from 'lucide-react';
+
+interface TilingCanvasProps {
+  tilingState: TilingState;
+  onStateChange: (updates: Partial<TilingState>) => void;
+}
+
+export function TilingCanvas({ tilingState, onStateChange }: TilingCanvasProps) {
+  const { canvasRef, containerRef, getCanvasState } = useCanvas();
+  const [canvasState, setCanvasState] = useState<CanvasState>({
+    width: 0,
+    height: 0,
+    context: null,
+    tileCount: 0,
+    renderTime: 0,
+    fps: 60
+  });
+  const [isPanning, setIsPanning] = useState(false);
+  const [lastMousePos, setLastMousePos] = useState({ x: 0, y: 0 });
+  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+  const animationFrameRef = useRef<number>();
+  const lastFrameTime = useRef<number>(0);
+  const frameCount = useRef<number>(0);
+
+  const renderTiling = useCallback(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    
+    if (!ctx || !canvas) return;
+
+    onStateChange({ isLoading: true });
+
+    const renderer = new TilingRenderer(ctx, canvas.width, canvas.height);
+    const { tileCount, renderTime } = renderer.renderTiling(tilingState.currentTiling, {
+      zoomLevel: tilingState.zoomLevel,
+      panX: tilingState.panX,
+      panY: tilingState.panY,
+      colorScheme: tilingState.colorScheme,
+      showGridLines: tilingState.showGridLines,
+      tileSize: tilingState.tileSize,
+      rotation: tilingState.rotation
+    });
+
+    setCanvasState(prev => ({
+      ...prev,
+      tileCount,
+      renderTime,
+      width: canvas.width,
+      height: canvas.height,
+      context: ctx
+    }));
+
+    onStateChange({ isLoading: false });
+  }, [tilingState, canvasRef, onStateChange]);
+
+  const calculateFPS = useCallback(() => {
+    const now = performance.now();
+    frameCount.current++;
+    
+    if (now - lastFrameTime.current >= 1000) {
+      const fps = Math.round((frameCount.current * 1000) / (now - lastFrameTime.current));
+      setCanvasState(prev => ({ ...prev, fps }));
+      frameCount.current = 0;
+      lastFrameTime.current = now;
+    }
+  }, []);
+
+  useEffect(() => {
+    const animate = () => {
+      calculateFPS();
+      animationFrameRef.current = requestAnimationFrame(animate);
+    };
+    
+    animate();
+    
+    return () => {
+      if (animationFrameRef.current) {
+        cancelAnimationFrame(animationFrameRef.current);
+      }
+    };
+  }, [calculateFPS]);
+
+  useEffect(() => {
+    const timer = setTimeout(renderTiling, 100);
+    return () => clearTimeout(timer);
+  }, [renderTiling]);
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    setIsPanning(true);
+    setLastMousePos({ x: e.clientX, y: e.clientY });
+    if (canvasRef.current) {
+      canvasRef.current.style.cursor = 'grabbing';
+    }
+  };
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (rect) {
+      setMousePos({ 
+        x: Math.round(e.clientX - rect.left), 
+        y: Math.round(e.clientY - rect.top) 
+      });
+    }
+
+    if (isPanning) {
+      const deltaX = e.clientX - lastMousePos.x;
+      const deltaY = e.clientY - lastMousePos.y;
+      
+      onStateChange({
+        panX: tilingState.panX + deltaX,
+        panY: tilingState.panY + deltaY
+      });
+      
+      setLastMousePos({ x: e.clientX, y: e.clientY });
+    }
+  };
+
+  const handleMouseUp = () => {
+    setIsPanning(false);
+    if (canvasRef.current) {
+      canvasRef.current.style.cursor = 'move';
+    }
+  };
+
+  const handleWheel = (e: React.WheelEvent) => {
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? 0.9 : 1.1;
+    const newZoom = Math.max(0.1, Math.min(5, tilingState.zoomLevel * delta));
+    onStateChange({ zoomLevel: newZoom });
+  };
+
+  const handleZoomIn = () => {
+    const newZoom = Math.min(5, tilingState.zoomLevel * 1.2);
+    onStateChange({ zoomLevel: newZoom });
+  };
+
+  const handleZoomOut = () => {
+    const newZoom = Math.max(0.1, tilingState.zoomLevel * 0.8);
+    onStateChange({ zoomLevel: newZoom });
+  };
+
+  const handleFitToScreen = () => {
+    onStateChange({
+      zoomLevel: 1,
+      panX: 0,
+      panY: 0
+    });
+  };
+
+  const handleFullscreen = () => {
+    if (containerRef.current) {
+      if (!document.fullscreenElement) {
+        containerRef.current.requestFullscreen();
+      } else {
+        document.exitFullscreen();
+      }
+    }
+  };
+
+  return (
+    <div ref={containerRef} className="flex-1 relative bg-white">
+      <canvas
+        ref={canvasRef}
+        className="w-full h-full cursor-move"
+        onMouseDown={handleMouseDown}
+        onMouseMove={handleMouseMove}
+        onMouseUp={handleMouseUp}
+        onMouseLeave={handleMouseUp}
+        onWheel={handleWheel}
+      />
+      
+      {/* Overlay Controls */}
+      <div className="absolute top-4 right-4 space-y-2">
+        <Button
+          variant="outline"
+          size="icon"
+          className="bg-white shadow-md"
+          onClick={handleZoomIn}
+          title="Zoom In"
+        >
+          <ZoomIn className="h-4 w-4" />
+        </Button>
+        <Button
+          variant="outline"
+          size="icon"
+          className="bg-white shadow-md"
+          onClick={handleZoomOut}
+          title="Zoom Out"
+        >
+          <ZoomOut className="h-4 w-4" />
+        </Button>
+        <Button
+          variant="outline"
+          size="icon"
+          className="bg-white shadow-md"
+          onClick={handleFitToScreen}
+          title="Fit to Screen"
+        >
+          <Maximize className="h-4 w-4" />
+        </Button>
+      </div>
+
+      {/* Status Bar */}
+      <div className="absolute bottom-4 left-4 right-4">
+        <div className="bg-white/90 backdrop-blur-sm rounded-lg shadow-md border border-gray-200 p-3">
+          <div className="flex items-center justify-between text-sm">
+            <div className="flex items-center space-x-6">
+              <span className="text-gray-600">
+                <MousePointer className="inline h-3 w-3 mr-1" />
+                Coordinates: <span className="font-mono">x: {mousePos.x}, y: {mousePos.y}</span>
+              </span>
+              <span className="text-gray-600">
+                Scale: <span className="font-mono">{Math.round(tilingState.zoomLevel * 100)}%</span>
+              </span>
+            </div>
+            <div className="flex items-center space-x-4">
+              <span className="text-gray-600">
+                Render Time: <span className="font-mono">{Math.round(canvasState.renderTime)}ms</span>
+              </span>
+              <span className="text-gray-600">
+                <span className="inline-block w-2 h-2 bg-green-500 rounded-full mr-1"></span>
+                {canvasState.fps} FPS
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleFullscreen}
+                className="text-primary hover:text-primary-dark"
+              >
+                <Maximize className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Loading Indicator */}
+      {tilingState.isLoading && (
+        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
+          <div className="bg-white rounded-lg shadow-lg p-4 flex items-center space-x-3">
+            <div className="animate-spin w-6 h-6 border-2 border-primary border-t-transparent rounded-full"></div>
+            <span className="text-gray-700">Generating tiling...</span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

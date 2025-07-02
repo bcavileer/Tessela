@@ -1,0 +1,458 @@
+import { Point, Tile, TilingType, ColorScheme } from '@/types/tiling';
+
+export class TilingRenderer {
+  private ctx: CanvasRenderingContext2D;
+  private width: number;
+  private height: number;
+
+  constructor(ctx: CanvasRenderingContext2D, width: number, height: number) {
+    this.ctx = ctx;
+    this.width = width;
+    this.height = height;
+  }
+
+  public renderTiling(
+    type: TilingType,
+    options: {
+      zoomLevel: number;
+      panX: number;
+      panY: number;
+      colorScheme: ColorScheme;
+      showGridLines: boolean;
+      tileSize: number;
+      rotation: number;
+    }
+  ): { tileCount: number; renderTime: number } {
+    const startTime = performance.now();
+    
+    this.ctx.clearRect(0, 0, this.width, this.height);
+    this.ctx.save();
+    
+    // Apply transformations
+    this.ctx.translate(options.panX, options.panY);
+    this.ctx.scale(options.zoomLevel, options.zoomLevel);
+    this.ctx.rotate((options.rotation * Math.PI) / 180);
+
+    let tiles: Tile[] = [];
+
+    switch (type) {
+      case 'square':
+        tiles = this.generateSquareTiling(options.tileSize);
+        break;
+      case 'triangular':
+        tiles = this.generateTriangularTiling(options.tileSize);
+        break;
+      case 'hexagonal':
+        tiles = this.generateHexagonalTiling(options.tileSize);
+        break;
+      case 'truncated-square':
+        tiles = this.generateTruncatedSquareTiling(options.tileSize);
+        break;
+      case 'trihexagonal':
+        tiles = this.generateTrihexagonalTiling(options.tileSize);
+        break;
+      case 'snub-square':
+        tiles = this.generateSnubSquareTiling(options.tileSize);
+        break;
+      case 'penrose':
+        tiles = this.generatePenroseTiling(options.tileSize);
+        break;
+      case 'ammann-beenker':
+        tiles = this.generateAmmannBeenkerTiling(options.tileSize);
+        break;
+    }
+
+    // Render tiles
+    tiles.forEach((tile, index) => {
+      this.renderTile(tile, options.colorScheme, index, options.showGridLines);
+    });
+
+    this.ctx.restore();
+    
+    const renderTime = performance.now() - startTime;
+    return { tileCount: tiles.length, renderTime };
+  }
+
+  private generateSquareTiling(tileSize: number): Tile[] {
+    const tiles: Tile[] = [];
+    const expandedWidth = this.width * 2;
+    const expandedHeight = this.height * 2;
+    
+    for (let x = -expandedWidth; x < expandedWidth; x += tileSize) {
+      for (let y = -expandedHeight; y < expandedHeight; y += tileSize) {
+        tiles.push({
+          vertices: [
+            { x, y },
+            { x: x + tileSize, y },
+            { x: x + tileSize, y: y + tileSize },
+            { x, y: y + tileSize }
+          ],
+          center: { x: x + tileSize / 2, y: y + tileSize / 2 }
+        });
+      }
+    }
+    return tiles;
+  }
+
+  private generateTriangularTiling(tileSize: number): Tile[] {
+    const tiles: Tile[] = [];
+    const height = (tileSize * Math.sqrt(3)) / 2;
+    const expandedWidth = this.width * 2;
+    const expandedHeight = this.height * 2;
+    
+    for (let row = 0; row < expandedHeight / height + 10; row++) {
+      for (let col = 0; col < expandedWidth / tileSize + 10; col++) {
+        const x = col * tileSize - expandedWidth / 2;
+        const y = row * height - expandedHeight / 2;
+        
+        if ((row + col) % 2 === 0) {
+          // Upward triangle
+          tiles.push({
+            vertices: [
+              { x, y: y + height },
+              { x: x + tileSize / 2, y },
+              { x: x + tileSize, y: y + height }
+            ],
+            center: { x: x + tileSize / 2, y: y + height / 2 }
+          });
+        } else {
+          // Downward triangle
+          tiles.push({
+            vertices: [
+              { x, y },
+              { x: x + tileSize, y },
+              { x: x + tileSize / 2, y: y + height }
+            ],
+            center: { x: x + tileSize / 2, y: y + height / 2 }
+          });
+        }
+      }
+    }
+    return tiles;
+  }
+
+  private generateHexagonalTiling(tileSize: number): Tile[] {
+    const tiles: Tile[] = [];
+    const hexWidth = tileSize * Math.sqrt(3);
+    const hexHeight = tileSize * 2;
+    const expandedWidth = this.width * 2;
+    const expandedHeight = this.height * 2;
+    
+    for (let row = 0; row < expandedHeight / (hexHeight * 0.75) + 10; row++) {
+      for (let col = 0; col < expandedWidth / hexWidth + 10; col++) {
+        const offsetX = (row % 2 === 0) ? 0 : hexWidth / 2;
+        const x = col * hexWidth + offsetX - expandedWidth / 2;
+        const y = row * hexHeight * 0.75 - expandedHeight / 2;
+        
+        const vertices: Point[] = [];
+        for (let i = 0; i < 6; i++) {
+          const angle = (Math.PI / 3) * i;
+          vertices.push({
+            x: x + tileSize * Math.cos(angle),
+            y: y + tileSize * Math.sin(angle)
+          });
+        }
+        
+        tiles.push({
+          vertices,
+          center: { x, y }
+        });
+      }
+    }
+    return tiles;
+  }
+
+  private generateTruncatedSquareTiling(tileSize: number): Tile[] {
+    const tiles: Tile[] = [];
+    const spacing = tileSize * 2;
+    const octSize = tileSize * 0.4;
+    const expandedWidth = this.width * 2;
+    const expandedHeight = this.height * 2;
+    
+    for (let x = -expandedWidth; x < expandedWidth; x += spacing) {
+      for (let y = -expandedHeight; y < expandedHeight; y += spacing) {
+        // Regular octagon
+        const vertices: Point[] = [];
+        for (let i = 0; i < 8; i++) {
+          const angle = (Math.PI / 4) * i;
+          vertices.push({
+            x: x + octSize * Math.cos(angle),
+            y: y + octSize * Math.sin(angle)
+          });
+        }
+        tiles.push({ vertices, center: { x, y } });
+        
+        // Squares around the octagon
+        const squareSize = tileSize * 0.3;
+        const positions = [
+          { x: x + octSize + squareSize/2, y },
+          { x: x - octSize - squareSize/2, y },
+          { x, y: y + octSize + squareSize/2 },
+          { x, y: y - octSize - squareSize/2 }
+        ];
+        
+        positions.forEach(pos => {
+          tiles.push({
+            vertices: [
+              { x: pos.x - squareSize/2, y: pos.y - squareSize/2 },
+              { x: pos.x + squareSize/2, y: pos.y - squareSize/2 },
+              { x: pos.x + squareSize/2, y: pos.y + squareSize/2 },
+              { x: pos.x - squareSize/2, y: pos.y + squareSize/2 }
+            ],
+            center: pos
+          });
+        });
+      }
+    }
+    return tiles;
+  }
+
+  private generateTrihexagonalTiling(tileSize: number): Tile[] {
+    const tiles: Tile[] = [];
+    const spacing = tileSize * 3;
+    const expandedWidth = this.width * 2;
+    const expandedHeight = this.height * 2;
+    
+    for (let x = -expandedWidth; x < expandedWidth; x += spacing) {
+      for (let y = -expandedHeight; y < expandedHeight; y += spacing) {
+        // Dodecagon (12-sided)
+        const vertices: Point[] = [];
+        for (let i = 0; i < 12; i++) {
+          const angle = (Math.PI / 6) * i;
+          vertices.push({
+            x: x + tileSize * Math.cos(angle),
+            y: y + tileSize * Math.sin(angle)
+          });
+        }
+        tiles.push({ vertices, center: { x, y } });
+        
+        // Triangles around the dodecagon
+        for (let i = 0; i < 12; i += 4) {
+          const angle = (Math.PI / 6) * i;
+          const triX = x + tileSize * 1.5 * Math.cos(angle);
+          const triY = y + tileSize * 1.5 * Math.sin(angle);
+          
+          const triVertices: Point[] = [];
+          for (let j = 0; j < 3; j++) {
+            const triAngle = angle + (Math.PI * 2 / 3) * j;
+            triVertices.push({
+              x: triX + tileSize * 0.3 * Math.cos(triAngle),
+              y: triY + tileSize * 0.3 * Math.sin(triAngle)
+            });
+          }
+          tiles.push({ vertices: triVertices, center: { x: triX, y: triY } });
+        }
+      }
+    }
+    return tiles;
+  }
+
+  private generateSnubSquareTiling(tileSize: number): Tile[] {
+    const tiles: Tile[] = [];
+    const spacing = tileSize * 2;
+    const expandedWidth = this.width * 2;
+    const expandedHeight = this.height * 2;
+    
+    for (let x = -expandedWidth; x < expandedWidth; x += spacing) {
+      for (let y = -expandedHeight; y < expandedHeight; y += spacing) {
+        // Central square
+        const squareSize = tileSize * 0.4;
+        tiles.push({
+          vertices: [
+            { x: x - squareSize/2, y: y - squareSize/2 },
+            { x: x + squareSize/2, y: y - squareSize/2 },
+            { x: x + squareSize/2, y: y + squareSize/2 },
+            { x: x - squareSize/2, y: y + squareSize/2 }
+          ],
+          center: { x, y }
+        });
+        
+        // Triangles around the square
+        const triSize = tileSize * 0.3;
+        for (let i = 0; i < 8; i++) {
+          const angle = (Math.PI / 4) * i;
+          const triX = x + tileSize * 0.7 * Math.cos(angle);
+          const triY = y + tileSize * 0.7 * Math.sin(angle);
+          
+          const triVertices: Point[] = [];
+          for (let j = 0; j < 3; j++) {
+            const triAngle = angle + (Math.PI * 2 / 3) * j;
+            triVertices.push({
+              x: triX + triSize * Math.cos(triAngle),
+              y: triY + triSize * Math.sin(triAngle)
+            });
+          }
+          tiles.push({ vertices: triVertices, center: { x: triX, y: triY } });
+        }
+      }
+    }
+    return tiles;
+  }
+
+  private generatePenroseTiling(tileSize: number): Tile[] {
+    // Simplified Penrose P3 tiling using substitution rules
+    const tiles: Tile[] = [];
+    const phi = (1 + Math.sqrt(5)) / 2; // Golden ratio
+    
+    // Generate initial rhombi and apply substitution
+    const iterations = 4;
+    let currentTiles = this.generateInitialPenroseRhombi(tileSize);
+    
+    for (let i = 0; i < iterations; i++) {
+      currentTiles = this.substitutePenroseTiles(currentTiles);
+    }
+    
+    return currentTiles.filter(tile => this.isInViewport(tile));
+  }
+
+  private generateInitialPenroseRhombi(tileSize: number): Tile[] {
+    const tiles: Tile[] = [];
+    const phi = (1 + Math.sqrt(5)) / 2;
+    
+    // Create initial set of thick and thin rhombi
+    for (let angle = 0; angle < Math.PI * 2; angle += Math.PI / 5) {
+      // Thick rhombus
+      const thickVertices = this.createRhombus(0, 0, tileSize, angle, Math.PI / 5);
+      tiles.push({ vertices: thickVertices, center: { x: 0, y: 0 } });
+      
+      // Thin rhombus
+      const thinVertices = this.createRhombus(0, 0, tileSize * phi, angle + Math.PI / 10, Math.PI * 2 / 5);
+      tiles.push({ vertices: thinVertices, center: { x: 0, y: 0 } });
+    }
+    
+    return tiles;
+  }
+
+  private createRhombus(cx: number, cy: number, size: number, rotation: number, angle: number): Point[] {
+    const vertices: Point[] = [];
+    const angles = [0, angle, Math.PI, Math.PI + angle];
+    
+    angles.forEach(a => {
+      vertices.push({
+        x: cx + size * Math.cos(a + rotation),
+        y: cy + size * Math.sin(a + rotation)
+      });
+    });
+    
+    return vertices;
+  }
+
+  private substitutePenroseTiles(tiles: Tile[]): Tile[] {
+    // Simplified substitution - in practice, this would be more complex
+    const newTiles: Tile[] = [];
+    
+    tiles.forEach(tile => {
+      // Apply Penrose substitution rules (simplified)
+      const scale = 0.618; // 1/phi
+      const scaledVertices = tile.vertices.map(v => ({
+        x: tile.center.x + (v.x - tile.center.x) * scale,
+        y: tile.center.y + (v.y - tile.center.y) * scale
+      }));
+      
+      newTiles.push({
+        vertices: scaledVertices,
+        center: tile.center
+      });
+      
+      // Add additional tiles based on substitution rules
+      const offset = 20;
+      newTiles.push({
+        vertices: scaledVertices.map(v => ({ x: v.x + offset, y: v.y })),
+        center: { x: tile.center.x + offset, y: tile.center.y }
+      });
+    });
+    
+    return newTiles;
+  }
+
+  private generateAmmannBeenkerTiling(tileSize: number): Tile[] {
+    const tiles: Tile[] = [];
+    const expandedWidth = this.width * 2;
+    const expandedHeight = this.height * 2;
+    
+    // Simplified octagonal Ammann-Beenker tiling
+    for (let x = -expandedWidth; x < expandedWidth; x += tileSize * 2) {
+      for (let y = -expandedHeight; y < expandedHeight; y += tileSize * 2) {
+        // Regular octagon
+        const octVertices: Point[] = [];
+        for (let i = 0; i < 8; i++) {
+          const angle = (Math.PI / 4) * i;
+          octVertices.push({
+            x: x + tileSize * Math.cos(angle),
+            y: y + tileSize * Math.sin(angle)
+          });
+        }
+        tiles.push({ vertices: octVertices, center: { x, y } });
+        
+        // Squares in corners
+        const squareSize = tileSize * 0.4;
+        const sqrt2 = Math.sqrt(2);
+        const positions = [
+          { x: x + tileSize * sqrt2, y: y },
+          { x: x - tileSize * sqrt2, y: y },
+          { x: x, y: y + tileSize * sqrt2 },
+          { x: x, y: y - tileSize * sqrt2 }
+        ];
+        
+        positions.forEach(pos => {
+          tiles.push({
+            vertices: [
+              { x: pos.x - squareSize/2, y: pos.y - squareSize/2 },
+              { x: pos.x + squareSize/2, y: pos.y - squareSize/2 },
+              { x: pos.x + squareSize/2, y: pos.y + squareSize/2 },
+              { x: pos.x - squareSize/2, y: pos.y + squareSize/2 }
+            ],
+            center: pos
+          });
+        });
+      }
+    }
+    return tiles;
+  }
+
+  private isInViewport(tile: Tile): boolean {
+    return tile.vertices.some(vertex => 
+      vertex.x >= -this.width && vertex.x <= this.width * 2 &&
+      vertex.y >= -this.height && vertex.y <= this.height * 2
+    );
+  }
+
+  private renderTile(tile: Tile, colorScheme: ColorScheme, index: number, showGridLines: boolean): void {
+    if (tile.vertices.length === 0) return;
+
+    this.ctx.beginPath();
+    this.ctx.moveTo(tile.vertices[0].x, tile.vertices[0].y);
+    
+    for (let i = 1; i < tile.vertices.length; i++) {
+      this.ctx.lineTo(tile.vertices[i].x, tile.vertices[i].y);
+    }
+    this.ctx.closePath();
+
+    // Fill with color based on scheme
+    this.ctx.fillStyle = this.getTileColor(colorScheme, index);
+    this.ctx.fill();
+
+    // Draw grid lines if enabled
+    if (showGridLines) {
+      this.ctx.strokeStyle = '#1976D2';
+      this.ctx.lineWidth = 1;
+      this.ctx.stroke();
+    }
+  }
+
+  private getTileColor(colorScheme: ColorScheme, index: number): string {
+    switch (colorScheme) {
+      case 'rainbow':
+        const hue = (index * 137.508) % 360; // Golden angle
+        return `hsl(${hue}, 70%, 85%)`;
+      case 'monochrome':
+        const lightness = 50 + (index % 5) * 10;
+        return `hsl(0, 0%, ${lightness}%)`;
+      case 'pastel':
+        const colors = ['#FFB3BA', '#BAFFC9', '#BAE1FF', '#FFFFBA', '#FFDFBA'];
+        return colors[index % colors.length];
+      default:
+        return '#E3F2FD';
+    }
+  }
+}
