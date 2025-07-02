@@ -133,23 +133,32 @@ export class TilingRenderer {
 
   private generateHexagonalTiling(tileSize: number): Tile[] {
     const tiles: Tile[] = [];
-    const hexWidth = tileSize * Math.sqrt(3);
-    const hexHeight = tileSize * 2;
+    // For regular hexagons, the width is 2 * radius and height is sqrt(3) * radius
+    const hexRadius = tileSize;
+    const hexWidth = hexRadius * 2;
+    const hexHeight = hexRadius * Math.sqrt(3);
     const expandedWidth = this.width * 2;
     const expandedHeight = this.height * 2;
     
-    for (let row = 0; row < expandedHeight / (hexHeight * 0.75) + 10; row++) {
-      for (let col = 0; col < expandedWidth / hexWidth + 10; col++) {
-        const offsetX = (row % 2 === 0) ? 0 : hexWidth / 2;
-        const x = col * hexWidth + offsetX - expandedWidth / 2;
-        const y = row * hexHeight * 0.75 - expandedHeight / 2;
+    // Horizontal spacing between hexagon centers
+    const horizontalSpacing = hexWidth * 0.75;
+    // Vertical spacing between hexagon centers
+    const verticalSpacing = hexHeight;
+    
+    for (let row = 0; row < expandedHeight / verticalSpacing + 10; row++) {
+      for (let col = 0; col < expandedWidth / horizontalSpacing + 10; col++) {
+        // Offset every other row by half the horizontal spacing
+        const offsetX = (row % 2 === 0) ? 0 : horizontalSpacing / 2;
+        const x = col * horizontalSpacing + offsetX - expandedWidth / 2;
+        const y = row * verticalSpacing - expandedHeight / 2;
         
         const vertices: Point[] = [];
+        // Start at the right vertex and go counterclockwise
         for (let i = 0; i < 6; i++) {
           const angle = (Math.PI / 3) * i;
           vertices.push({
-            x: x + tileSize * Math.cos(angle),
-            y: y + tileSize * Math.sin(angle)
+            x: x + hexRadius * Math.cos(angle),
+            y: y + hexRadius * Math.sin(angle)
           });
         }
         
