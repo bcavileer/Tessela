@@ -133,29 +133,26 @@ export class TilingRenderer {
 
   private generateHexagonalTiling(tileSize: number): Tile[] {
     const tiles: Tile[] = [];
-    // For regular hexagons, the width is 2 * radius and height is sqrt(3) * radius
     const hexRadius = tileSize;
-    const hexWidth = hexRadius * 2;
-    const hexHeight = hexRadius * Math.sqrt(3);
     const expandedWidth = this.width * 2;
     const expandedHeight = this.height * 2;
     
-    // Horizontal spacing between hexagon centers
-    const horizontalSpacing = hexWidth * 0.75;
-    // Vertical spacing between hexagon centers
-    const verticalSpacing = hexHeight;
+    // For a perfect hexagonal tiling, the horizontal distance between centers is 3/2 * radius
+    // and the vertical distance is sqrt(3) * radius
+    const horizontalSpacing = hexRadius * 1.5;
+    const verticalSpacing = hexRadius * Math.sqrt(3);
     
     for (let row = 0; row < expandedHeight / verticalSpacing + 10; row++) {
       for (let col = 0; col < expandedWidth / horizontalSpacing + 10; col++) {
-        // Offset every other row by half the horizontal spacing
+        // Offset every other row by half the horizontal spacing for proper hexagonal packing
         const offsetX = (row % 2 === 0) ? 0 : horizontalSpacing / 2;
         const x = col * horizontalSpacing + offsetX - expandedWidth / 2;
         const y = row * verticalSpacing - expandedHeight / 2;
         
         const vertices: Point[] = [];
-        // Start at the right vertex and go counterclockwise
+        // Create hexagon vertices - start from the rightmost point and go counter-clockwise
         for (let i = 0; i < 6; i++) {
-          const angle = (Math.PI / 3) * i;
+          const angle = (Math.PI / 3) * i; // 60 degrees apart
           vertices.push({
             x: x + hexRadius * Math.cos(angle),
             y: y + hexRadius * Math.sin(angle)
