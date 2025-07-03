@@ -146,24 +146,36 @@ export class TilingRenderer {
     const hexRadius = tileSize;
     const expandedWidth = this.width * 2;
     const expandedHeight = this.height * 2;
+    const orientation = patternParams?.hexOrientation || 'pointy';
     
-    // For perfect hexagonal tiling (honeycomb pattern):
-    // - Horizontal spacing between centers is sqrt(3) * radius (distance between flat sides)
-    // - Vertical spacing between row centers is 3/2 * radius
-    const horizontalSpacing = hexRadius * Math.sqrt(3);
-    const verticalSpacing = hexRadius * 1.5;
+    // Different spacing for different orientations
+    let horizontalSpacing: number;
+    let verticalSpacing: number;
+    let angleOffset: number;
+    
+    if (orientation === 'flat') {
+      // Flat-top hexagons: wider horizontally, closer vertically
+      horizontalSpacing = hexRadius * 1.5;
+      verticalSpacing = hexRadius * Math.sqrt(3);
+      angleOffset = 0; // Start from right vertex
+    } else {
+      // Pointy-top hexagons: closer horizontally, taller vertically  
+      horizontalSpacing = hexRadius * Math.sqrt(3);
+      verticalSpacing = hexRadius * 1.5;
+      angleOffset = -Math.PI / 2; // Start from top vertex
+    }
     
     for (let row = 0; row < expandedHeight / verticalSpacing + 10; row++) {
       for (let col = 0; col < expandedWidth / horizontalSpacing + 10; col++) {
-        // Offset every other row horizontally for proper hexagonal packing
+        // Offset every other row for proper hexagonal packing
         const offsetX = (row % 2 === 0) ? 0 : horizontalSpacing / 2;
         const x = col * horizontalSpacing + offsetX - expandedWidth / 2;
         const y = row * verticalSpacing - expandedHeight / 2;
         
         const vertices: Point[] = [];
-        // Create hexagon vertices - start from the top and go clockwise
+        // Create hexagon vertices based on orientation
         for (let i = 0; i < 6; i++) {
-          const angle = (Math.PI / 3) * i - Math.PI / 2; // Start from top, rotate -90 degrees
+          const angle = (Math.PI / 3) * i + angleOffset;
           vertices.push({
             x: x + hexRadius * Math.cos(angle),
             y: y + hexRadius * Math.sin(angle)
