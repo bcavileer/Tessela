@@ -26,7 +26,9 @@ export class TilingRenderer {
   ): { tileCount: number; renderTime: number } {
     const startTime = performance.now();
     
-    this.ctx.clearRect(0, 0, this.width, this.height);
+    // Use fillRect for faster clearing
+    this.ctx.fillStyle = '#f9fafb';
+    this.ctx.fillRect(0, 0, this.width, this.height);
     this.ctx.save();
     
     // Apply transformations
@@ -63,10 +65,35 @@ export class TilingRenderer {
         break;
     }
 
-    // Render tiles
-    tiles.forEach((tile, index) => {
-      this.renderTile(tile, options.colorScheme, index, options.showGridLines);
+    // Optimized rendering: batch operations for better performance
+    const visibleTiles = tiles.filter(tile => this.isInViewport(tile));
+    
+    // Render fills first (reduces context switches)
+    visibleTiles.forEach((tile, index) => {
+      this.ctx.beginPath();
+      this.ctx.moveTo(tile.vertices[0].x, tile.vertices[0].y);
+      for (let i = 1; i < tile.vertices.length; i++) {
+        this.ctx.lineTo(tile.vertices[i].x, tile.vertices[i].y);
+      }
+      this.ctx.closePath();
+      this.ctx.fillStyle = this.getTileColor(options.colorScheme, index);
+      this.ctx.fill();
     });
+    
+    // Render strokes separately if grid lines enabled
+    if (options.showGridLines) {
+      this.ctx.strokeStyle = '#e5e7eb';
+      this.ctx.lineWidth = 0.5;
+      visibleTiles.forEach((tile) => {
+        this.ctx.beginPath();
+        this.ctx.moveTo(tile.vertices[0].x, tile.vertices[0].y);
+        for (let i = 1; i < tile.vertices.length; i++) {
+          this.ctx.lineTo(tile.vertices[i].x, tile.vertices[i].y);
+        }
+        this.ctx.closePath();
+        this.ctx.stroke();
+      });
+    }
 
     this.ctx.restore();
     
