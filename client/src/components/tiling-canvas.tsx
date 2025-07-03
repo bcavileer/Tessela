@@ -40,50 +40,41 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
     pendingRenderRef.current = true;
     onStateChange({ isLoading: true });
 
-    // Use requestAnimationFrame for smooth rendering
-    const performRender = () => {
-      const renderer = new TilingRenderer(ctx, canvas.width, canvas.height);
-      const { tileCount, renderTime } = renderer.renderTiling(tilingState.currentTiling, {
-        zoomLevel: tilingState.zoomLevel,
-        panX: tilingState.panX,
-        panY: tilingState.panY,
-        colorScheme: tilingState.colorScheme,
-        showGridLines: tilingState.showGridLines,
-        tileSize: tilingState.tileSize,
-        rotation: tilingState.rotation,
-        patternParams: tilingState.patternParams
-      });
+    // Direct rendering without requestAnimationFrame for immediate response
+    const renderer = new TilingRenderer(ctx, canvas.width, canvas.height);
+    const { tileCount, renderTime } = renderer.renderTiling(tilingState.currentTiling, {
+      zoomLevel: tilingState.zoomLevel,
+      panX: tilingState.panX,
+      panY: tilingState.panY,
+      colorScheme: tilingState.colorScheme,
+      showGridLines: tilingState.showGridLines,
+      tileSize: tilingState.tileSize,
+      rotation: tilingState.rotation,
+      patternParams: tilingState.patternParams
+    });
 
-      setCanvasState(prev => ({
-        ...prev,
-        tileCount,
-        renderTime,
-        width: canvas.width,
-        height: canvas.height,
-        context: ctx
-      }));
+    setCanvasState(prev => ({
+      ...prev,
+      tileCount,
+      renderTime,
+      width: canvas.width,
+      height: canvas.height,
+      context: ctx
+    }));
 
-      onStateChange({ isLoading: false });
-      pendingRenderRef.current = false;
-    };
-
-    requestAnimationFrame(performRender);
+    onStateChange({ isLoading: false });
+    pendingRenderRef.current = false;
   }, [tilingState, canvasRef, onStateChange]);
 
-  // Debounced render function for responsive panning
-  const debouncedRender = useCallback(() => {
+  // Immediate render function for responsive panning
+  const immediateRender = useCallback(() => {
     if (renderTimeoutRef.current) {
       clearTimeout(renderTimeoutRef.current);
     }
     
-    // Immediate render for fast interaction
-    if (isPanning) {
-      renderTiling();
-    } else {
-      // Debounced render for other changes
-      renderTimeoutRef.current = setTimeout(renderTiling, 50);
-    }
-  }, [renderTiling, isPanning]);
+    // Always render immediately - no debouncing
+    renderTiling();
+  }, [renderTiling]);
 
   const calculateFPS = useCallback(() => {
     const now = performance.now();
@@ -113,13 +104,13 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
   }, [calculateFPS]);
 
   useEffect(() => {
-    debouncedRender();
+    immediateRender();
     return () => {
       if (renderTimeoutRef.current) {
         clearTimeout(renderTimeoutRef.current);
       }
     };
-  }, [debouncedRender]);
+  }, [immediateRender]);
 
   // Notify parent of canvas state changes
   useEffect(() => {
