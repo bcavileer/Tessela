@@ -167,10 +167,21 @@ export class TilingRenderer {
     
     for (let row = 0; row < expandedHeight / verticalSpacing + 10; row++) {
       for (let col = 0; col < expandedWidth / horizontalSpacing + 10; col++) {
-        // Offset every other row for proper hexagonal packing
-        const offsetX = (row % 2 === 0) ? 0 : horizontalSpacing / 2;
-        const x = col * horizontalSpacing + offsetX - expandedWidth / 2;
-        const y = row * verticalSpacing - expandedHeight / 2;
+        let offsetX: number;
+        let x: number;
+        let y: number;
+        
+        if (orientation === 'flat') {
+          // For flat-top hexagons, offset every other column instead of row
+          const offsetY = (col % 2 === 0) ? 0 : verticalSpacing / 2;
+          x = col * horizontalSpacing - expandedWidth / 2;
+          y = row * verticalSpacing + offsetY - expandedHeight / 2;
+        } else {
+          // For pointy-top hexagons, offset every other row
+          offsetX = (row % 2 === 0) ? 0 : horizontalSpacing / 2;
+          x = col * horizontalSpacing + offsetX - expandedWidth / 2;
+          y = row * verticalSpacing - expandedHeight / 2;
+        }
         
         const vertices: Point[] = [];
         // Create hexagon vertices based on orientation
