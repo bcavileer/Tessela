@@ -65,7 +65,7 @@ export function TilingControls({
   };
 
   return (
-    <div className="p-4">
+    <div className="p-3">
       <Accordion type="multiple" defaultValue={["view-controls", "appearance", "actions"]} className="w-full space-y-1">
         {/* View Controls Section */}
         <AccordionItem value="view-controls" className="border border-gray-200 rounded-lg">
