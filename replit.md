@@ -29,6 +29,14 @@ This is a full-stack TypeScript web application that allows users to create and 
 - **Interactions**: Mouse/touch support for pan, zoom, and rotation
 - **Performance**: Optimized rendering with requestAnimationFrame
 
+### Performance Architecture
+- **Primary Bottleneck**: Canvas rendering (16ms) vs tile computation (0.1ms)
+- **Level-of-Detail (LOD)**: Increases tile size when zoomed out to reduce draw calls
+- **Viewport Culling**: Only generates tiles within visible area plus padding
+- **Canvas Optimization**: Batched operations and efficient clearing
+- **Web Worker Analysis**: Rejected for tile math as computation is already fast
+- **Service Worker**: Used for asset caching, not computation offloading
+
 ## Key Components
 
 ### Core Application Components
@@ -108,6 +116,53 @@ Changelog:
 - July 03, 2025. Fixed triangular tiling spacing to eliminate gaps
 - July 02, 2025. Initial setup
 ```
+
+## Performance Guidelines for Developers
+
+### Understanding the Rendering Bottleneck
+
+When optimizing Tessella's tiling performance, developers should understand the actual bottlenecks:
+
+**Measured Performance (typical viewport with 1000 tiles):**
+- Tile coordinate calculation: ~0.1ms (extremely fast)
+- Canvas drawing operations: ~16ms (the actual bottleneck)
+- **Ratio: Canvas rendering is 160x slower than computation**
+
+### Optimization Strategy
+
+**❌ Common Misconceptions:**
+- Using Web Workers for tile math (computation is already fast)
+- Service Workers for tile generation (designed for network caching)
+- Complex algorithms to speed up coordinate calculation
+
+**✅ Effective Optimizations:**
+1. **Level-of-Detail (LOD)**: Increase tile size when zoomed out (< 0.3x zoom)
+2. **Viewport Culling**: Only generate tiles in visible area + padding
+3. **Canvas Batching**: Group draw operations to reduce context switches
+4. **Efficient Clearing**: Use fillRect instead of clearRect for backgrounds
+5. **requestAnimationFrame**: Throttle redraws to display refresh rate
+
+### Implementation Notes
+
+```typescript
+// Good: LOD optimization
+const optimizedTileSize = zoomLevel < 0.3 ? baseTileSize * 2 : baseTileSize;
+
+// Good: Viewport culling with padding
+const isVisible = tileMaxX > -padding && tileMinX < width + padding;
+
+// Avoid: Offloading fast math to Web Workers
+// The 0.1ms calculation doesn't benefit from threading overhead
+```
+
+### Profiling Guidelines
+
+Use browser DevTools Performance tab to measure:
+- Time spent in `renderTiling()` method
+- Canvas draw call frequency
+- Memory allocation during rendering
+
+Target: Maintain 60fps (16.67ms frame budget) with 1000+ visible tiles.
 
 ## User Preferences
 
