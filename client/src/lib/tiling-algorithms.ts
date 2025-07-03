@@ -26,6 +26,10 @@ export class TilingRenderer {
   ): { tileCount: number; renderTime: number } {
     const startTime = performance.now();
     
+    // Performance optimization: Use level-of-detail
+    const useLOD = options.zoomLevel < 0.3;
+    const optimizedTileSize = useLOD ? options.tileSize * 2 : options.tileSize;
+    
     // Use fillRect for faster clearing
     this.ctx.fillStyle = '#f9fafb';
     this.ctx.fillRect(0, 0, this.width, this.height);
