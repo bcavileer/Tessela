@@ -40,6 +40,8 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
   const offscreenCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const lastPanState = useRef({ panX: 0, panY: 0, zoomLevel: 1 });
   const lastBlitTime = useRef<number>(0);
+  const blitCount = useRef<number>(0);
+  const isIdleTimeoutRef = useRef<NodeJS.Timeout>();
 
   // Initialize off-screen canvas for double buffering
   const initOffscreenCanvas = useCallback(() => {
@@ -100,12 +102,12 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
       patternParams: tilingState.patternParams
     });
 
-    // Update canvas state
+    // Update canvas state with actual render count (only for expensive operations)
     const now = performance.now();
     actualRenderCount.current++;
     
     if (now - lastFPSUpdate.current >= 1000) {
-      const fps = actualRenderCount.current;
+      const fps = actualRenderCount.current; // This is actual expensive renders, not blits
       setCanvasState(prev => ({
         ...prev,
         tileCount,
@@ -157,7 +159,25 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
       Math.round(sourceX), Math.round(sourceY), canvas.width, canvas.height,
       0, 0, canvas.width, canvas.height
     );
+    
+    // Track blits separately from expensive renders
+    blitCount.current++;
   }, [tilingState.panX, tilingState.panY, canvasRef]);
+
+  // Set canvas to idle state after a delay
+  const setIdleState = useCallback(() => {
+    // Clear any existing timeout
+    if (isIdleTimeoutRef.current) {
+      clearTimeout(isIdleTimeoutRef.current);
+    }
+    
+    // Set to idle after 500ms of no activity
+    isIdleTimeoutRef.current = setTimeout(() => {
+      setCanvasState(prev => ({ ...prev, fps: 0 }));
+      setIsRenderingActive(false);
+      console.log('💤 Canvas idle');
+    }, 500);
+  }, []);
 
   // Main render function that decides whether to re-render buffer or just blit
   const renderTiling = useCallback(() => {
@@ -167,6 +187,11 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
       return;
     }
     lastBlitTime.current = now;
+    
+    // Clear idle timeout since we're actively rendering
+    if (isIdleTimeoutRef.current) {
+      clearTimeout(isIdleTimeoutRef.current);
+    }
     
     // Force initial buffer render if no offscreen canvas exists
     if (!offscreenCanvasRef.current || needsBufferUpdate()) {
@@ -179,8 +204,10 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
     // Use requestAnimationFrame for the smoothest possible blitting
     requestAnimationFrame(() => {
       blitToScreen();
+      // Set idle state after rendering is complete
+      setIdleState();
     });
-  }, [needsBufferUpdate, renderToBuffer, blitToScreen]);
+  }, [needsBufferUpdate, renderToBuffer, blitToScreen, setIdleState]);
 
   // Simple render call
   const triggerRender = useCallback(() => {
