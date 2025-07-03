@@ -98,7 +98,7 @@ export default function Home() {
   const currentTilingDef = TILING_DEFINITIONS.find(t => t.id === tilingState.currentTiling);
 
   return (
-    <div className="tessella-app h-screen bg-gray-50 flex flex-col overflow-hidden">
+    <div className="tessella-app min-h-screen bg-gray-50 flex flex-col">
       {/* Header */}
       <header 
         className="tessella-header shadow-sm border-b border-gray-200 z-50 relative overflow-hidden flex-shrink-0"
@@ -138,9 +138,9 @@ export default function Home() {
         </div>
       </header>
 
-      <div className="tessella-layout flex flex-1 overflow-hidden">
+      <div className="tessella-layout flex flex-1">
         {/* Sidebar */}
-        <aside className="tessella-sidebar w-80 bg-white shadow-sm border-r border-gray-200 flex flex-col">
+        <aside className="tessella-sidebar w-80 bg-white shadow-sm border-r border-gray-200 flex flex-col overflow-y-auto" style={{ height: 'calc(100vh - 4rem)' }}>
           <div className="tessella-tiling-selector">
             <TilingSidebar
               currentTiling={tilingState.currentTiling}
@@ -167,7 +167,7 @@ export default function Home() {
         </aside>
 
         {/* Main Content */}
-        <main className="tessella-main flex-1 flex flex-col overflow-hidden">
+        <main className="tessella-main flex-1 flex flex-col" style={{ height: 'calc(100vh - 4rem)' }}>
           {/* Toolbar */}
           <div className="tessella-toolbar bg-white border-b border-gray-200 p-4 flex items-center justify-between">
             <div className="tessella-tiling-info flex items-center space-x-4">
@@ -199,7 +199,7 @@ export default function Home() {
           </div>
 
           {/* Canvas */}
-          <div className="tessella-canvas-wrapper flex-1 h-full">
+          <div className="tessella-canvas-wrapper flex-1">
             <TilingCanvas
               tilingState={tilingState}
               onStateChange={updateTilingState}
