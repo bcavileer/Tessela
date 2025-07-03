@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { TilingCanvas } from '@/components/tiling-canvas';
 import { TilingSidebar, TILING_DEFINITIONS } from '@/components/tiling-sidebar';
 import { TilingControls } from '@/components/tiling-controls';
@@ -47,15 +47,6 @@ export default function Home() {
   });
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-
-  // Trigger canvas resize when sidebar collapses/expands
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      window.dispatchEvent(new Event('resize'));
-    }, 350); // Wait for sidebar animation to complete
-    
-    return () => clearTimeout(timer);
-  }, [sidebarCollapsed]);
 
   const updateTilingState = (updates: Partial<TilingState>) => {
     setTilingState(prev => ({ ...prev, ...updates }));
@@ -257,12 +248,12 @@ export default function Home() {
       <div className="tessella-layout flex flex-1">
         {/* Sidebar */}
         <aside 
-          className={`tessella-sidebar bg-white shadow-sm border-r border-gray-200 flex flex-col overflow-hidden transition-all duration-300 ease-in-out ${
+          className={`tessella-sidebar bg-white shadow-sm border-r border-gray-200 flex flex-col overflow-y-auto flex-shrink-0 transition-all duration-300 ease-in-out ${
             sidebarCollapsed 
-              ? 'w-0 min-w-0' 
-              : 'w-64 sm:w-72 lg:w-80 min-w-64 sm:min-w-72 lg:min-w-80 overflow-y-auto'
+              ? '-ml-64 sm:-ml-72 lg:-ml-80 w-64 sm:w-72 lg:w-80' 
+              : 'ml-0 w-64 sm:w-72 lg:w-80'
           }`} 
-          style={{ height: 'calc(100vh - 4rem)' }}
+          style={{ height: 'calc(100vh - 4rem)', minWidth: sidebarCollapsed ? '0' : '16rem' }}
         >
           <div className="tessella-tiling-selector">
             <TilingSidebar
@@ -334,7 +325,9 @@ export default function Home() {
 
       {/* Canvas Status Bar - Responsive positioning and layout */}
       <div 
-        className="canvas-status-bar fixed bottom-4 left-0 right-0 z-50 pointer-events-none justify-center flex px-4 transition-all duration-300 ease-in-out"
+        className={`canvas-status-bar fixed bottom-4 z-50 pointer-events-none right-0 justify-center flex px-4 transition-all duration-300 ease-in-out ${
+          sidebarCollapsed ? 'left-0' : 'left-64 sm:left-72 lg:left-80'
+        }`}
       >
         <div className="status-bar-content bg-white/90 backdrop-blur-sm rounded-lg shadow-md border border-gray-200 p-3 pointer-events-auto">
           <div className="status-bar-inner flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 lg:gap-6 text-sm">

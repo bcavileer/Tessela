@@ -110,10 +110,7 @@ const TILING_DEFINITIONS: TilingDefinition[] = [
 ];
 
 // Map tiling types to their icon components
-const TILING_ICONS: Record<
-  TilingType,
-  React.ComponentType<{ className?: string }>
-> = {
+const TILING_ICONS: Record<TilingType, React.ComponentType<{ className?: string }>> = {
   square: Grid3X3,
   triangular: Triangle,
   hexagonal: Hexagon,
@@ -197,7 +194,7 @@ export function TilingSidebar({
           className="border border-gray-200 rounded-lg"
         >
           <AccordionTrigger className="px-3 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:no-underline">
-            Patterns
+            All Tiling Patterns
           </AccordionTrigger>
           <AccordionContent className="px-3 pb-3">
             <div className="space-y-4">
