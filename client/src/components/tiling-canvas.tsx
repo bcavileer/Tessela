@@ -39,6 +39,7 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
   // Off-screen canvas for double buffering
   const offscreenCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const lastPanState = useRef({ panX: 0, panY: 0, zoomLevel: 1 });
+  const lastBlitTime = useRef<number>(0);
 
   // Initialize off-screen canvas for double buffering
   const initOffscreenCanvas = useCallback(() => {
@@ -50,8 +51,8 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
     }
     
     const offscreen = offscreenCanvasRef.current;
-    // Make offscreen canvas larger than viewport for smooth panning
-    const bufferSize = 1.5; // 50% larger on each side
+    // Make offscreen canvas much larger than viewport for extensive panning range
+    const bufferSize = 2.5; // 150% larger on each side for wider pan range
     offscreen.width = canvas.width * bufferSize;
     offscreen.height = canvas.height * bufferSize;
     
@@ -128,7 +129,7 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
     setIsRenderingActive(false);
   }, [tilingState, canvasRef, initOffscreenCanvas]);
 
-  // Fast blit from buffer to visible canvas (cheap operation, every frame)
+  // Fast blit from buffer to visible canvas (optimized for performance)
   const blitToScreen = useCallback(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
@@ -146,17 +147,27 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
     const sourceX = bufferOffsetX - panDeltaX;
     const sourceY = bufferOffsetY - panDeltaY;
     
-    // Clear and blit
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    // Use faster fillRect instead of clearRect
+    ctx.fillStyle = '#f9fafb';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    
+    // Optimized blit with integer coordinates
     ctx.drawImage(
       offscreen,
-      sourceX, sourceY, canvas.width, canvas.height,  // source
-      0, 0, canvas.width, canvas.height                // destination
+      Math.round(sourceX), Math.round(sourceY), canvas.width, canvas.height,
+      0, 0, canvas.width, canvas.height
     );
   }, [tilingState.panX, tilingState.panY, canvasRef]);
 
   // Main render function that decides whether to re-render buffer or just blit
   const renderTiling = useCallback(() => {
+    // Throttle to 60 FPS maximum for optimal smoothness
+    const now = performance.now();
+    if (now - lastBlitTime.current < 16) { // ~60 FPS
+      return;
+    }
+    lastBlitTime.current = now;
+    
     // Force initial buffer render if no offscreen canvas exists
     if (!offscreenCanvasRef.current || needsBufferUpdate()) {
       console.log('🔄 Full buffer re-render (expensive)');
@@ -165,8 +176,10 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
       console.log('⚡ Fast blit operation');
     }
     
-    // Always blit the current view (fast operation)
-    blitToScreen();
+    // Use requestAnimationFrame for the smoothest possible blitting
+    requestAnimationFrame(() => {
+      blitToScreen();
+    });
   }, [needsBufferUpdate, renderToBuffer, blitToScreen]);
 
   // Simple render call
