@@ -1,4 +1,4 @@
-import { Point, Tile, TilingType, ColorScheme } from '@/types/tiling';
+import { Point, Tile, TilingType, ColorScheme, PatternParameters } from '@/types/tiling';
 
 export class TilingRenderer {
   private ctx: CanvasRenderingContext2D;
@@ -21,6 +21,7 @@ export class TilingRenderer {
       showGridLines: boolean;
       tileSize: number;
       rotation: number;
+      patternParams?: PatternParameters;
     }
   ): { tileCount: number; renderTime: number } {
     const startTime = performance.now();
@@ -40,25 +41,25 @@ export class TilingRenderer {
         tiles = this.generateSquareTiling(options.tileSize);
         break;
       case 'triangular':
-        tiles = this.generateTriangularTiling(options.tileSize);
+        tiles = this.generateTriangularTiling(options.tileSize, options.patternParams);
         break;
       case 'hexagonal':
-        tiles = this.generateHexagonalTiling(options.tileSize);
+        tiles = this.generateHexagonalTiling(options.tileSize, options.patternParams);
         break;
       case 'truncated-square':
-        tiles = this.generateTruncatedSquareTiling(options.tileSize);
+        tiles = this.generateTruncatedSquareTiling(options.tileSize, options.patternParams);
         break;
       case 'trihexagonal':
-        tiles = this.generateTrihexagonalTiling(options.tileSize);
+        tiles = this.generateTrihexagonalTiling(options.tileSize, options.patternParams);
         break;
       case 'snub-square':
-        tiles = this.generateSnubSquareTiling(options.tileSize);
+        tiles = this.generateSnubSquareTiling(options.tileSize, options.patternParams);
         break;
       case 'penrose':
-        tiles = this.generatePenroseTiling(options.tileSize);
+        tiles = this.generatePenroseTiling(options.tileSize, options.patternParams);
         break;
       case 'ammann-beenker':
-        tiles = this.generateAmmannBeenkerTiling(options.tileSize);
+        tiles = this.generateAmmannBeenkerTiling(options.tileSize, options.patternParams);
         break;
     }
 
@@ -94,7 +95,7 @@ export class TilingRenderer {
     return tiles;
   }
 
-  private generateTriangularTiling(tileSize: number): Tile[] {
+  private generateTriangularTiling(tileSize: number, patternParams?: PatternParameters): Tile[] {
     const tiles: Tile[] = [];
     const triangleHeight = (tileSize * Math.sqrt(3)) / 2;
     const expandedWidth = this.width * 2;
@@ -140,7 +141,7 @@ export class TilingRenderer {
     return tiles;
   }
 
-  private generateHexagonalTiling(tileSize: number): Tile[] {
+  private generateHexagonalTiling(tileSize: number, patternParams?: PatternParameters): Tile[] {
     const tiles: Tile[] = [];
     const hexRadius = tileSize;
     const expandedWidth = this.width * 2;
@@ -178,16 +179,22 @@ export class TilingRenderer {
     return tiles;
   }
 
-  private generateTruncatedSquareTiling(tileSize: number): Tile[] {
+  private generateTruncatedSquareTiling(tileSize: number, patternParams?: PatternParameters): Tile[] {
     const tiles: Tile[] = [];
-    const spacing = tileSize * 2;
-    const octSize = tileSize * 0.4;
+    const truncationLevel = patternParams?.truncationLevel || 0.3;
+    const squareRatio = patternParams?.squareSize || 1.0;
+    
+    // Calculate sizes based on truncation level
+    const octSize = tileSize * (0.3 + truncationLevel * 0.4); // Varies with truncation
+    const squareSize = tileSize * 0.25 * squareRatio; // Adjustable square size
+    const spacing = (octSize + squareSize) * 2.2; // Proper spacing for no gaps
+    
     const expandedWidth = this.width * 2;
     const expandedHeight = this.height * 2;
     
     for (let x = -expandedWidth; x < expandedWidth; x += spacing) {
       for (let y = -expandedHeight; y < expandedHeight; y += spacing) {
-        // Regular octagon
+        // Regular octagon (result of truncating square corners)
         const vertices: Point[] = [];
         for (let i = 0; i < 8; i++) {
           const angle = (Math.PI / 4) * i;
@@ -198,13 +205,13 @@ export class TilingRenderer {
         }
         tiles.push({ vertices, center: { x, y } });
         
-        // Squares around the octagon
-        const squareSize = tileSize * 0.3;
+        // Small squares created by truncation - positioned at octagon vertices
+        const distanceFromCenter = octSize + squareSize * 0.7;
         const positions = [
-          { x: x + octSize + squareSize/2, y },
-          { x: x - octSize - squareSize/2, y },
-          { x, y: y + octSize + squareSize/2 },
-          { x, y: y - octSize - squareSize/2 }
+          { x: x + distanceFromCenter, y },
+          { x: x - distanceFromCenter, y },
+          { x, y: y + distanceFromCenter },
+          { x, y: y - distanceFromCenter }
         ];
         
         positions.forEach(pos => {
@@ -223,7 +230,7 @@ export class TilingRenderer {
     return tiles;
   }
 
-  private generateTrihexagonalTiling(tileSize: number): Tile[] {
+  private generateTrihexagonalTiling(tileSize: number, patternParams?: PatternParameters): Tile[] {
     const tiles: Tile[] = [];
     const spacing = tileSize * 3;
     const expandedWidth = this.width * 2;
@@ -263,7 +270,7 @@ export class TilingRenderer {
     return tiles;
   }
 
-  private generateSnubSquareTiling(tileSize: number): Tile[] {
+  private generateSnubSquareTiling(tileSize: number, patternParams?: PatternParameters): Tile[] {
     const tiles: Tile[] = [];
     const spacing = tileSize * 2;
     const expandedWidth = this.width * 2;
@@ -305,7 +312,7 @@ export class TilingRenderer {
     return tiles;
   }
 
-  private generatePenroseTiling(tileSize: number): Tile[] {
+  private generatePenroseTiling(tileSize: number, patternParams?: PatternParameters): Tile[] {
     // Simplified Penrose P3 tiling using substitution rules
     const tiles: Tile[] = [];
     const phi = (1 + Math.sqrt(5)) / 2; // Golden ratio
@@ -381,7 +388,7 @@ export class TilingRenderer {
     return newTiles;
   }
 
-  private generateAmmannBeenkerTiling(tileSize: number): Tile[] {
+  private generateAmmannBeenkerTiling(tileSize: number, patternParams?: PatternParameters): Tile[] {
     const tiles: Tile[] = [];
     const expandedWidth = this.width * 2;
     const expandedHeight = this.height * 2;

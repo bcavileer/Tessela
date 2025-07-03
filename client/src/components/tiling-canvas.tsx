@@ -43,7 +43,8 @@ export function TilingCanvas({ tilingState, onStateChange }: TilingCanvasProps) 
       colorScheme: tilingState.colorScheme,
       showGridLines: tilingState.showGridLines,
       tileSize: tilingState.tileSize,
-      rotation: tilingState.rotation
+      rotation: tilingState.rotation,
+      patternParams: tilingState.patternParams
     });
 
     setCanvasState(prev => ({

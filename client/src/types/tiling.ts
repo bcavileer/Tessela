@@ -34,6 +34,33 @@ export interface TilingState {
   tileSize: number;
   rotation: number;
   isLoading: boolean;
+  // Pattern-specific parameters
+  patternParams: PatternParameters;
+}
+
+export interface PatternParameters {
+  // Truncated Square specific
+  truncationLevel?: number; // 0-1, how much to truncate
+  squareSize?: number; // Relative size of squares vs octagons
+  
+  // Triangular specific
+  triangleType?: 'equilateral' | 'isosceles' | 'scalene';
+  
+  // Hexagonal specific
+  hexOrientation?: 'pointy' | 'flat';
+  
+  // Penrose specific
+  penroseType?: 'P1' | 'P2' | 'P3';
+  iterations?: number; // Number of substitution iterations
+  
+  // Ammann-Beenker specific
+  octagonRatio?: number; // Ratio of octagon to square size
+  
+  // Snub Square specific
+  snubAngle?: number; // Angle of rotation for snub configuration
+  
+  // Trihexagonal specific
+  dodecagonSize?: number; // Relative size of dodecagons
 }
 
 export interface CanvasState {

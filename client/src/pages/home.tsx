@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { TilingCanvas } from '@/components/tiling-canvas';
 import { TilingSidebar, TILING_DEFINITIONS } from '@/components/tiling-sidebar';
 import { TilingControls } from '@/components/tiling-controls';
+import { PatternControls } from '@/components/pattern-controls';
 import { TilingState, TilingType } from '@/types/tiling';
 import { Button } from '@/components/ui/button';
 import { Grid3X3, HelpCircle, Settings } from 'lucide-react';
@@ -16,7 +17,18 @@ const INITIAL_STATE: TilingState = {
   animationSpeed: 'normal',
   tileSize: 30,
   rotation: 0,
-  isLoading: false
+  isLoading: false,
+  patternParams: {
+    truncationLevel: 0.3,
+    squareSize: 1.0,
+    triangleType: 'equilateral',
+    hexOrientation: 'pointy',
+    penroseType: 'P3',
+    iterations: 4,
+    octagonRatio: 1.0,
+    snubAngle: 15,
+    dodecagonSize: 1.0
+  }
 };
 
 export default function Home() {
@@ -97,6 +109,11 @@ export default function Home() {
           <TilingSidebar
             currentTiling={tilingState.currentTiling}
             onTilingSelect={handleTilingSelect}
+          />
+          
+          <PatternControls
+            tilingState={tilingState}
+            onStateChange={updateTilingState}
           />
           
           <TilingControls
