@@ -19,7 +19,7 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
     context: null,
     tileCount: 0,
     renderTime: 0,
-    fps: 60
+    fps: 0 // Start with 0 FPS to show idle state
   });
   const [isRenderingActive, setIsRenderingActive] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
@@ -27,8 +27,6 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [lastTouchDistance, setLastTouchDistance] = useState<number | null>(null);
   const animationFrameRef = useRef<number>();
-  const lastFrameTime = useRef<number>(0);
-  const frameCount = useRef<number>(0);
   const pendingRenderRef = useRef<boolean>(false);
   const renderTimeoutRef = useRef<NodeJS.Timeout>();
   const lastPanTime = useRef<number>(0);
@@ -36,7 +34,7 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
   const frameInterval = 1000 / 60; // 60 FPS limit
   const lastTilingStateRef = useRef<string>('');
   const actualRenderCount = useRef<number>(0);
-  const lastFPSUpdate = useRef<number>(0);
+  const lastFPSUpdate = useRef<number>(performance.now());
 
   // Check if state has actually changed to avoid unnecessary renders
   const hasStateChanged = useCallback(() => {
