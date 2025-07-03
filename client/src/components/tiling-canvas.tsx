@@ -24,6 +24,7 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
   const [isPanning, setIsPanning] = useState(false);
   const [lastMousePos, setLastMousePos] = useState({ x: 0, y: 0 });
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+  const [lastTouchDistance, setLastTouchDistance] = useState<number | null>(null);
   const animationFrameRef = useRef<number>();
   const lastFrameTime = useRef<number>(0);
   const frameCount = useRef<number>(0);
@@ -137,10 +138,74 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
   };
 
   const handleWheel = (e: React.WheelEvent) => {
+    // Only zoom if Ctrl key is held down
+    if (!e.ctrlKey) {
+      return;
+    }
+    
     e.preventDefault();
     const delta = e.deltaY > 0 ? 0.9 : 1.1;
     const newZoom = Math.max(0.1, Math.min(5, tilingState.zoomLevel * delta));
     onStateChange({ zoomLevel: newZoom });
+  };
+
+
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length === 2) {
+      // Two finger touch - prepare for pinch zoom
+      const touch1 = e.touches[0];
+      const touch2 = e.touches[1];
+      const distance = Math.sqrt(
+        Math.pow(touch2.clientX - touch1.clientX, 2) + 
+        Math.pow(touch2.clientY - touch1.clientY, 2)
+      );
+      setLastTouchDistance(distance);
+    } else if (e.touches.length === 1) {
+      // Single finger touch - prepare for panning
+      const touch = e.touches[0];
+      setIsPanning(true);
+      setLastMousePos({ x: touch.clientX, y: touch.clientY });
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    e.preventDefault();
+    
+    if (e.touches.length === 2 && lastTouchDistance !== null) {
+      // Two finger move - pinch zoom
+      const touch1 = e.touches[0];
+      const touch2 = e.touches[1];
+      const currentDistance = Math.sqrt(
+        Math.pow(touch2.clientX - touch1.clientX, 2) + 
+        Math.pow(touch2.clientY - touch1.clientY, 2)
+      );
+      const scale = currentDistance / lastTouchDistance;
+      const newZoom = Math.max(0.1, Math.min(5, tilingState.zoomLevel * scale));
+      onStateChange({ zoomLevel: newZoom });
+      setLastTouchDistance(currentDistance);
+    } else if (e.touches.length === 1 && isPanning) {
+      // Single finger move - panning
+      const touch = e.touches[0];
+      const deltaX = touch.clientX - lastMousePos.x;
+      const deltaY = touch.clientY - lastMousePos.y;
+      
+      onStateChange({
+        panX: tilingState.panX + deltaX,
+        panY: tilingState.panY + deltaY
+      });
+      
+      setLastMousePos({ x: touch.clientX, y: touch.clientY });
+    }
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (e.touches.length < 2) {
+      setLastTouchDistance(null);
+    }
+    if (e.touches.length === 0) {
+      setIsPanning(false);
+    }
   };
 
   const handleZoomIn = () => {
@@ -181,6 +246,9 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
         onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseUp}
         onWheel={handleWheel}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
       />
       
       {/* Overlay Controls */}
