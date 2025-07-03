@@ -139,6 +139,12 @@ export function TilingControls({
             <SelectItem value="rainbow">Rainbow</SelectItem>
             <SelectItem value="monochrome">Monochrome</SelectItem>
             <SelectItem value="pastel">Pastel</SelectItem>
+            <SelectItem value="ocean">Ocean Blues</SelectItem>
+            <SelectItem value="sunset">Sunset</SelectItem>
+            <SelectItem value="forest">Forest Greens</SelectItem>
+            <SelectItem value="neon">Neon Bright</SelectItem>
+            <SelectItem value="earth">Earth Tones</SelectItem>
+            <SelectItem value="gradient">Cool to Warm</SelectItem>
           </SelectContent>
         </Select>
       </div>

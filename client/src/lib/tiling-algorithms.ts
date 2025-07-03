@@ -495,8 +495,27 @@ export class TilingRenderer {
         const lightness = 50 + (index % 5) * 10;
         return `hsl(0, 0%, ${lightness}%)`;
       case 'pastel':
-        const colors = ['#FFB3BA', '#BAFFC9', '#BAE1FF', '#FFFFBA', '#FFDFBA'];
-        return colors[index % colors.length];
+        const pastelColors = ['#FFB3BA', '#BAFFC9', '#BAE1FF', '#FFFFBA', '#FFDFBA'];
+        return pastelColors[index % pastelColors.length];
+      case 'ocean':
+        const oceanColors = ['#0077BE', '#00A8CC', '#7BC8F6', '#4F94CD', '#5F9EA0'];
+        return oceanColors[index % oceanColors.length];
+      case 'sunset':
+        const sunsetColors = ['#FF6B35', '#F7931E', '#FFD23F', '#FE7F2D', '#FCCA46'];
+        return sunsetColors[index % sunsetColors.length];
+      case 'forest':
+        const forestColors = ['#228B22', '#32CD32', '#90EE90', '#98FB98', '#00FF7F'];
+        return forestColors[index % forestColors.length];
+      case 'neon':
+        const neonColors = ['#FF0080', '#00FFFF', '#FFFF00', '#FF8000', '#8000FF'];
+        return neonColors[index % neonColors.length];
+      case 'earth':
+        const earthColors = ['#8B4513', '#D2691E', '#CD853F', '#DEB887', '#F4A460'];
+        return earthColors[index % earthColors.length];
+      case 'gradient':
+        // Cool to warm gradient based on index
+        const gradientHue = 240 - (index % 20) * 12; // Blue to red
+        return `hsl(${gradientHue}, 70%, 75%)`;
       default:
         return '#E3F2FD';
     }

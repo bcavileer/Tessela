@@ -8,7 +8,7 @@ export type TilingType =
   | 'penrose' 
   | 'ammann-beenker';
 
-export type ColorScheme = 'default' | 'rainbow' | 'monochrome' | 'pastel';
+export type ColorScheme = 'default' | 'rainbow' | 'monochrome' | 'pastel' | 'ocean' | 'sunset' | 'forest' | 'neon' | 'earth' | 'gradient';
 
 export type AnimationSpeed = 'slow' | 'normal' | 'fast' | 'instant';
 
