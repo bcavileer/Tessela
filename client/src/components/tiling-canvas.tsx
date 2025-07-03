@@ -30,6 +30,7 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
   const frameCount = useRef<number>(0);
   const pendingRenderRef = useRef<boolean>(false);
   const renderTimeoutRef = useRef<NodeJS.Timeout>();
+  const lastPanTime = useRef<number>(0);
 
   const renderTiling = useCallback(() => {
     const canvas = canvasRef.current;
@@ -38,79 +39,84 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
     if (!ctx || !canvas || pendingRenderRef.current) return;
 
     pendingRenderRef.current = true;
-    onStateChange({ isLoading: true });
 
-    // Direct rendering without requestAnimationFrame for immediate response
-    const renderer = new TilingRenderer(ctx, canvas.width, canvas.height);
-    const { tileCount, renderTime } = renderer.renderTiling(tilingState.currentTiling, {
-      zoomLevel: tilingState.zoomLevel,
-      panX: tilingState.panX,
-      panY: tilingState.panY,
-      colorScheme: tilingState.colorScheme,
-      showGridLines: tilingState.showGridLines,
-      tileSize: tilingState.tileSize,
-      rotation: tilingState.rotation,
-      patternParams: tilingState.patternParams
+    // Use requestAnimationFrame for smooth rendering
+    requestAnimationFrame(() => {
+      const startTime = performance.now();
+      
+      const renderer = new TilingRenderer(ctx, canvas.width, canvas.height);
+      const { tileCount, renderTime } = renderer.renderTiling(tilingState.currentTiling, {
+        zoomLevel: tilingState.zoomLevel,
+        panX: tilingState.panX,
+        panY: tilingState.panY,
+        colorScheme: tilingState.colorScheme,
+        showGridLines: tilingState.showGridLines,
+        tileSize: tilingState.tileSize,
+        rotation: tilingState.rotation,
+        patternParams: tilingState.patternParams
+      });
+
+      // Calculate actual render FPS
+      frameCount.current++;
+      const now = performance.now();
+      if (now - lastFrameTime.current >= 1000) {
+        const renderFPS = Math.round((frameCount.current * 1000) / (now - lastFrameTime.current));
+        setCanvasState(prev => ({
+          ...prev,
+          tileCount,
+          renderTime,
+          width: canvas.width,
+          height: canvas.height,
+          context: ctx,
+          fps: renderFPS
+        }));
+        frameCount.current = 0;
+        lastFrameTime.current = now;
+      } else {
+        setCanvasState(prev => ({
+          ...prev,
+          tileCount,
+          renderTime,
+          width: canvas.width,
+          height: canvas.height,
+          context: ctx
+        }));
+      }
+      
+      pendingRenderRef.current = false;
     });
-
-    setCanvasState(prev => ({
-      ...prev,
-      tileCount,
-      renderTime,
-      width: canvas.width,
-      height: canvas.height,
-      context: ctx
-    }));
-
-    onStateChange({ isLoading: false });
-    pendingRenderRef.current = false;
   }, [tilingState, canvasRef, onStateChange]);
 
-  // Immediate render function for responsive panning
-  const immediateRender = useCallback(() => {
-    if (renderTimeoutRef.current) {
-      clearTimeout(renderTimeoutRef.current);
+  // Throttled render for smooth panning (16ms = 60fps max)
+  const throttledRender = useCallback(() => {
+    const now = performance.now();
+    
+    // Throttle to ~60fps for smooth panning
+    if (now - lastPanTime.current < 16) {
+      return;
     }
     
-    // Always render immediately - no debouncing
+    lastPanTime.current = now;
     renderTiling();
   }, [renderTiling]);
 
-  const calculateFPS = useCallback(() => {
-    const now = performance.now();
-    frameCount.current++;
-    
-    if (now - lastFrameTime.current >= 1000) {
-      const fps = Math.round((frameCount.current * 1000) / (now - lastFrameTime.current));
-      setCanvasState(prev => ({ ...prev, fps }));
-      frameCount.current = 0;
-      lastFrameTime.current = now;
-    }
-  }, []);
-
+  // Remove the separate animation loop since we're tracking FPS in renderTiling
   useEffect(() => {
-    const animate = () => {
-      calculateFPS();
-      animationFrameRef.current = requestAnimationFrame(animate);
-    };
-    
-    animate();
-    
     return () => {
       if (animationFrameRef.current) {
         cancelAnimationFrame(animationFrameRef.current);
       }
     };
-  }, [calculateFPS]);
+  }, []);
 
   useEffect(() => {
-    immediateRender();
+    throttledRender();
     return () => {
       if (renderTimeoutRef.current) {
         clearTimeout(renderTimeoutRef.current);
       }
     };
-  }, [immediateRender]);
+  }, [throttledRender]);
 
   // Notify parent of canvas state changes
   useEffect(() => {
