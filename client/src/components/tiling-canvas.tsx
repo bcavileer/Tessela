@@ -63,6 +63,10 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
     const currentStateKey = `${tilingState.currentTiling}-${Math.round(tilingState.zoomLevel * 10)}-${tilingState.colorScheme}-${tilingState.showGridLines}-${tilingState.tileSize}-${tilingState.rotation}-${tilingState.renderingMode}`;
     
     if (currentStateKey !== lastTilingStateRef.current) {
+      console.log('🔄 Buffer update needed:', { 
+        old: lastTilingStateRef.current, 
+        new: currentStateKey 
+      });
       lastTilingStateRef.current = currentStateKey;
       return true;
     }
@@ -155,8 +159,10 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
   const renderTiling = useCallback(() => {
     // Force initial buffer render if no offscreen canvas exists
     if (!offscreenCanvasRef.current || needsBufferUpdate()) {
-      // Non-pan change detected - re-render the entire buffer
+      console.log('🔄 Full buffer re-render (expensive)');
       renderToBuffer();
+    } else {
+      console.log('⚡ Fast blit operation');
     }
     
     // Always blit the current view (fast operation)
