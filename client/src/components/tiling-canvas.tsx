@@ -185,7 +185,7 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
 
   useEffect(() => {
     triggerRender();
-  }, [triggerRender]);
+  }, [tilingState, triggerRender]);
 
   // Notify parent of canvas state changes
   useEffect(() => {
