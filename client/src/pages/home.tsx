@@ -207,6 +207,15 @@ export default function Home() {
         <div className="tessella-header-content max-w-full mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="flex justify-between items-center h-16">
             <div className="tessella-logo flex items-center space-x-3">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={toggleSidebar}
+                className="sidebar-toggle-btn text-gray-500 hover:text-primary-material p-2"
+                title={sidebarCollapsed ? "Show Sidebar" : "Hide Sidebar"}
+              >
+                {sidebarCollapsed ? <Menu className="h-5 w-5" /> : <X className="h-5 w-5" />}
+              </Button>
               <div className="w-8 h-8 rounded-lg overflow-hidden flex items-center justify-center">
                 <img 
                   src={tessellaLogo} 
@@ -250,7 +259,6 @@ export default function Home() {
             <TilingSidebar
               currentTiling={tilingState.currentTiling}
               onTilingSelect={handleTilingSelect}
-              onToggleSidebar={toggleSidebar}
             />
           </div>
           
@@ -271,19 +279,6 @@ export default function Home() {
             />
           </div>
         </aside>
-
-        {/* Floating Sidebar Toggle (when collapsed) */}
-        {sidebarCollapsed && (
-          <Button
-            variant="default"
-            size="sm"
-            onClick={toggleSidebar}
-            className="fixed top-20 left-4 z-50 bg-primary-material hover:bg-primary-material/90 shadow-lg"
-            title="Show Sidebar"
-          >
-            <Menu className="h-4 w-4" />
-          </Button>
-        )}
 
         {/* Main Content */}
         <main className="tessella-main flex-1 flex flex-col" style={{ height: 'calc(100vh - 4rem)' }}>
