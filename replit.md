@@ -91,6 +91,7 @@ This is a full-stack TypeScript web application that allows users to create and 
 
 ```
 Changelog:
+- July 03, 2025. Fixed hexagonal tiling geometry - corrected spacing calculations to eliminate gaps and overlaps, creating perfect honeycomb pattern
 - July 02, 2025. Initial setup
 ```
 
