@@ -8,9 +8,10 @@ import { ZoomIn, ZoomOut, Maximize, MousePointer } from 'lucide-react';
 interface TilingCanvasProps {
   tilingState: TilingState;
   onStateChange: (updates: Partial<TilingState>) => void;
+  onCanvasStateChange?: (canvasState: CanvasState, mousePos: { x: number; y: number }) => void;
 }
 
-export function TilingCanvas({ tilingState, onStateChange }: TilingCanvasProps) {
+export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }: TilingCanvasProps) {
   const { canvasRef, containerRef, getCanvasState } = useCanvas();
   const [canvasState, setCanvasState] = useState<CanvasState>({
     width: 0,
@@ -90,6 +91,13 @@ export function TilingCanvas({ tilingState, onStateChange }: TilingCanvasProps) 
     const timer = setTimeout(renderTiling, 100);
     return () => clearTimeout(timer);
   }, [renderTiling]);
+
+  // Notify parent of canvas state changes
+  useEffect(() => {
+    if (onCanvasStateChange) {
+      onCanvasStateChange(canvasState, mousePos);
+    }
+  }, [canvasState, mousePos, onCanvasStateChange]);
 
   const handleMouseDown = (e: React.MouseEvent) => {
     setIsPanning(true);
@@ -206,39 +214,7 @@ export function TilingCanvas({ tilingState, onStateChange }: TilingCanvasProps) 
         </Button>
       </div>
 
-      {/* Status Bar */}
-      <div className="canvas-status-bar absolute bottom-4 left-4 right-4">
-        <div className="status-bar-content bg-white/90 backdrop-blur-sm rounded-lg shadow-md border border-gray-200 p-3">
-          <div className="status-bar-inner flex items-center justify-between text-sm">
-            <div className="status-left-section flex items-center space-x-6">
-              <span className="coordinates-display text-gray-600">
-                <MousePointer className="inline h-3 w-3 mr-1" />
-                Coordinates: <span className="coordinate-values font-mono">x: {mousePos.x}, y: {mousePos.y}</span>
-              </span>
-              <span className="scale-display text-gray-600">
-                Scale: <span className="scale-value font-mono">{Math.round(tilingState.zoomLevel * 100)}%</span>
-              </span>
-            </div>
-            <div className="status-right-section flex items-center space-x-4">
-              <span className="render-time-display text-gray-600">
-                Render Time: <span className="render-time-value font-mono">{Math.round(canvasState.renderTime)}ms</span>
-              </span>
-              <span className="fps-display text-gray-600">
-                <span className="fps-indicator inline-block w-2 h-2 bg-green-500 rounded-full mr-1"></span>
-                <span className="fps-value">{canvasState.fps} FPS</span>
-              </span>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleFullscreen}
-                className="fullscreen-btn text-primary hover:text-primary-dark"
-              >
-                <Maximize className="h-4 w-4" />
-              </Button>
-            </div>
-          </div>
-        </div>
-      </div>
+
 
       {/* Loading Indicator */}
       {tilingState.isLoading && (

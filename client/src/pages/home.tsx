@@ -3,9 +3,9 @@ import { TilingCanvas } from '@/components/tiling-canvas';
 import { TilingSidebar, TILING_DEFINITIONS } from '@/components/tiling-sidebar';
 import { TilingControls } from '@/components/tiling-controls';
 import { PatternControls } from '@/components/pattern-controls';
-import { TilingState, TilingType } from '@/types/tiling';
+import { TilingState, TilingType, CanvasState } from '@/types/tiling';
 import { Button } from '@/components/ui/button';
-import { Grid3X3, HelpCircle, Settings } from 'lucide-react';
+import { Grid3X3, HelpCircle, Settings, MousePointer, Maximize } from 'lucide-react';
 import tessellationBg from '@assets/tessela_header-min_1751503903193.png';
 
 const INITIAL_STATE: TilingState = {
@@ -34,6 +34,15 @@ const INITIAL_STATE: TilingState = {
 
 export default function Home() {
   const [tilingState, setTilingState] = useState<TilingState>(INITIAL_STATE);
+  const [canvasState, setCanvasState] = useState<CanvasState>({
+    width: 0,
+    height: 0,
+    context: null,
+    tileCount: 0,
+    renderTime: 0,
+    fps: 60
+  });
+  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
 
   const updateTilingState = (updates: Partial<TilingState>) => {
     setTilingState(prev => ({ ...prev, ...updates }));
@@ -41,6 +50,22 @@ export default function Home() {
 
   const handleTilingSelect = (tiling: TilingType) => {
     updateTilingState({ currentTiling: tiling });
+  };
+
+  const handleCanvasStateChange = (newCanvasState: CanvasState, newMousePos: { x: number; y: number }) => {
+    setCanvasState(newCanvasState);
+    setMousePos(newMousePos);
+  };
+
+  const handleFullscreen = () => {
+    const canvas = document.querySelector('canvas');
+    if (!canvas) return;
+    
+    if (!document.fullscreenElement) {
+      canvas.parentElement?.requestFullscreen?.();
+    } else {
+      document.exitFullscreen?.();
+    }
   };
 
   const handleExportImage = () => {
@@ -178,9 +203,44 @@ export default function Home() {
             <TilingCanvas
               tilingState={tilingState}
               onStateChange={updateTilingState}
+              onCanvasStateChange={handleCanvasStateChange}
             />
           </div>
         </main>
+      </div>
+
+      {/* Canvas Status Bar - Fixed at bottom of page */}
+      <div className="canvas-status-bar fixed bottom-4 left-4 right-4 z-50">
+        <div className="status-bar-content bg-white/90 backdrop-blur-sm rounded-lg shadow-md border border-gray-200 p-3">
+          <div className="status-bar-inner flex items-center justify-between text-sm">
+            <div className="status-left-section flex items-center space-x-6">
+              <span className="coordinates-display text-gray-600">
+                <MousePointer className="inline h-3 w-3 mr-1" />
+                Coordinates: <span className="coordinate-values font-mono">x: {mousePos.x}, y: {mousePos.y}</span>
+              </span>
+              <span className="scale-display text-gray-600">
+                Scale: <span className="scale-value font-mono">{Math.round(tilingState.zoomLevel * 100)}%</span>
+              </span>
+            </div>
+            <div className="status-right-section flex items-center space-x-4">
+              <span className="render-time-display text-gray-600">
+                Render Time: <span className="render-time-value font-mono">{Math.round(canvasState.renderTime)}ms</span>
+              </span>
+              <span className="fps-display text-gray-600">
+                <span className="fps-indicator inline-block w-2 h-2 bg-green-500 rounded-full mr-1"></span>
+                <span className="fps-value">{canvasState.fps} FPS</span>
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleFullscreen}
+                className="fullscreen-btn text-primary hover:text-primary-dark"
+              >
+                <Maximize className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
