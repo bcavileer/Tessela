@@ -138,22 +138,22 @@ export class TilingRenderer {
     const expandedHeight = this.height * 2;
     
     // For perfect hexagonal tiling (honeycomb pattern):
-    // - Horizontal spacing between centers is 3/2 * radius  
-    // - Vertical spacing between row centers is sqrt(3)/2 * radius
-    const horizontalSpacing = hexRadius * 1.5;
-    const verticalSpacing = hexRadius * Math.sqrt(3) / 2;
+    // - Horizontal spacing between centers is sqrt(3) * radius (distance between flat sides)
+    // - Vertical spacing between row centers is 3/2 * radius
+    const horizontalSpacing = hexRadius * Math.sqrt(3);
+    const verticalSpacing = hexRadius * 1.5;
     
     for (let row = 0; row < expandedHeight / verticalSpacing + 10; row++) {
       for (let col = 0; col < expandedWidth / horizontalSpacing + 10; col++) {
-        // Offset every other row horizontally AND vertically for proper hexagonal packing
+        // Offset every other row horizontally for proper hexagonal packing
         const offsetX = (row % 2 === 0) ? 0 : horizontalSpacing / 2;
         const x = col * horizontalSpacing + offsetX - expandedWidth / 2;
         const y = row * verticalSpacing - expandedHeight / 2;
         
         const vertices: Point[] = [];
-        // Create hexagon vertices - start from the rightmost point and go counter-clockwise
+        // Create hexagon vertices - start from the top and go clockwise
         for (let i = 0; i < 6; i++) {
-          const angle = (Math.PI / 3) * i; // 60 degrees apart
+          const angle = (Math.PI / 3) * i - Math.PI / 2; // Start from top, rotate -90 degrees
           vertices.push({
             x: x + hexRadius * Math.cos(angle),
             y: y + hexRadius * Math.sin(angle)
