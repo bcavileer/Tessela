@@ -172,39 +172,36 @@ export function TilingSidebar({ currentTiling, onTilingSelect }: TilingSidebarPr
     <div className="p-3 border-b border-gray-100">
       <h2 className="text-base font-medium text-gray-900 mb-3">Tiling Patterns</h2>
       
-      <Accordion type="multiple" defaultValue={["regular", "semi-regular", "non-periodic"]} className="w-full space-y-1">
-        {/* Regular Tilings Section */}
-        <AccordionItem value="regular" className="border border-gray-200 rounded-lg">
+      <Accordion type="single" defaultValue="tiling-patterns" className="w-full">
+        <AccordionItem value="tiling-patterns" className="border border-gray-200 rounded-lg">
           <AccordionTrigger className="px-3 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:no-underline">
-            Regular Tilings
+            All Tiling Patterns
           </AccordionTrigger>
           <AccordionContent className="px-3 pb-3">
-            <div className="space-y-1">
-              {regularTilings.map(renderTilingButton)}
-            </div>
-          </AccordionContent>
-        </AccordionItem>
+            <div className="space-y-4">
+              {/* Regular Tilings Section */}
+              <div>
+                <h3 className="text-xs font-medium text-gray-600 mb-2">Regular Tilings</h3>
+                <div className="space-y-1">
+                  {regularTilings.map(renderTilingButton)}
+                </div>
+              </div>
 
-        {/* Semi-regular Tilings Section */}
-        <AccordionItem value="semi-regular" className="border border-gray-200 rounded-lg">
-          <AccordionTrigger className="px-3 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:no-underline">
-            Semi-Regular Tilings
-          </AccordionTrigger>
-          <AccordionContent className="px-3 pb-3">
-            <div className="space-y-1">
-              {semiRegularTilings.map(renderTilingButton)}
-            </div>
-          </AccordionContent>
-        </AccordionItem>
+              {/* Semi-regular Tilings Section */}
+              <div>
+                <h3 className="text-xs font-medium text-gray-600 mb-2">Semi-Regular Tilings</h3>
+                <div className="space-y-1">
+                  {semiRegularTilings.map(renderTilingButton)}
+                </div>
+              </div>
 
-        {/* Non-periodic Tilings Section */}
-        <AccordionItem value="non-periodic" className="border border-gray-200 rounded-lg">
-          <AccordionTrigger className="px-3 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:no-underline">
-            Non-Periodic Tilings
-          </AccordionTrigger>
-          <AccordionContent className="px-3 pb-3">
-            <div className="space-y-1">
-              {nonPeriodicTilings.map(renderTilingButton)}
+              {/* Non-periodic Tilings Section */}
+              <div>
+                <h3 className="text-xs font-medium text-gray-600 mb-2">Non-Periodic Tilings</h3>
+                <div className="space-y-1">
+                  {nonPeriodicTilings.map(renderTilingButton)}
+                </div>
+              </div>
             </div>
           </AccordionContent>
         </AccordionItem>
