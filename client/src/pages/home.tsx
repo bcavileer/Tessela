@@ -3,6 +3,7 @@ import { TilingCanvas } from '@/components/tiling-canvas';
 import { TilingSidebar, TILING_DEFINITIONS } from '@/components/tiling-sidebar';
 import { TilingControls } from '@/components/tiling-controls';
 import { PatternControls } from '@/components/pattern-controls';
+import { PWAInstallPrompt } from '@/components/pwa-install-prompt';
 import { TilingState, TilingType, CanvasState } from '@/types/tiling';
 import { Button } from '@/components/ui/button';
 import { Grid3X3, HelpCircle, Settings, MousePointer, Maximize, Menu, X } from 'lucide-react';
@@ -364,6 +365,9 @@ export default function Home() {
           </div>
         </div>
       </div>
+
+      {/* PWA Install Prompt */}
+      <PWAInstallPrompt />
     </div>
   );
 }
