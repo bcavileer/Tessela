@@ -226,7 +226,7 @@ export default function Home() {
 
       <div className="tessella-layout flex flex-1">
         {/* Sidebar */}
-        <aside className="tessella-sidebar w-80 bg-white shadow-sm border-r border-gray-200 flex flex-col overflow-y-auto" style={{ height: 'calc(100vh - 4rem)' }}>
+        <aside className="tessella-sidebar w-64 sm:w-72 lg:w-80 bg-white shadow-sm border-r border-gray-200 flex flex-col overflow-y-auto flex-shrink-0" style={{ height: 'calc(100vh - 4rem)', minWidth: '16rem' }}>
           <div className="tessella-tiling-selector">
             <TilingSidebar
               currentTiling={tilingState.currentTiling}
@@ -296,7 +296,7 @@ export default function Home() {
       </div>
 
       {/* Canvas Status Bar - Responsive positioning and layout */}
-      <div className="canvas-status-bar fixed bottom-4 z-50 pointer-events-none lg:left-80 lg:right-0 right-4 lg:justify-center justify-end flex px-4">
+      <div className="canvas-status-bar fixed bottom-4 z-50 pointer-events-none left-64 sm:left-72 lg:left-80 right-0 justify-center flex px-4">
         <div className="status-bar-content bg-white/90 backdrop-blur-sm rounded-lg shadow-md border border-gray-200 p-3 pointer-events-auto">
           <div className="status-bar-inner flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 lg:gap-6 text-sm">
             {/* Top row / Left section on larger screens */}
