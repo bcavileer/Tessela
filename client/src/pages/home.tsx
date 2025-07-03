@@ -68,7 +68,7 @@ export default function Home() {
     }
   };
 
-  const handleExportImage = (options: { format: 'png' | 'jpg' | 'svg'; quality?: number; width: number; height: number }) => {
+  const handleExportImage = async (options: { format: 'png' | 'jpg' | 'svg'; quality?: number; width: number; height: number }) => {
     const { format, quality = 0.9, width, height } = options;
     const currentCanvas = document.querySelector('canvas');
     if (!currentCanvas) return;
@@ -79,7 +79,7 @@ export default function Home() {
 
     if (format === 'svg') {
       // For SVG export, create vector version
-      exportAsSVG(filename, width, height);
+      await exportAsSVG(filename, width, height);
     } else {
       // Create a new canvas at the specified dimensions
       const exportCanvas = document.createElement('canvas');
@@ -88,8 +88,8 @@ export default function Home() {
       const exportCtx = exportCanvas.getContext('2d');
       if (!exportCtx) return;
 
-      // Render the tiling at the export dimensions
-      renderTilingForExport(exportCtx, width, height);
+      // Render the tiling at the export dimensions and wait for completion
+      await renderTilingForExport(exportCtx, width, height);
 
       // Download the image
       const mimeType = format === 'png' ? 'image/png' : 'image/jpeg';
@@ -100,27 +100,26 @@ export default function Home() {
     }
   };
 
-  const renderTilingForExport = (ctx: CanvasRenderingContext2D, width: number, height: number) => {
+  const renderTilingForExport = async (ctx: CanvasRenderingContext2D, width: number, height: number) => {
     // Import the TilingRenderer class to render at custom dimensions
-    import('@/lib/tiling-algorithms').then(({ TilingRenderer }) => {
-      const renderer = new TilingRenderer(ctx, width, height);
-      renderer.renderTiling(
-        tilingState.currentTiling,
-        {
-          tileSize: tilingState.tileSize,
-          zoomLevel: tilingState.zoomLevel,
-          panX: tilingState.panX,
-          panY: tilingState.panY,
-          rotation: tilingState.rotation,
-          colorScheme: tilingState.colorScheme,
-          showGridLines: tilingState.showGridLines,
-          patternParams: tilingState.patternParams
-        }
-      );
-    });
+    const { TilingRenderer } = await import('@/lib/tiling-algorithms');
+    const renderer = new TilingRenderer(ctx, width, height);
+    renderer.renderTiling(
+      tilingState.currentTiling,
+      {
+        tileSize: tilingState.tileSize,
+        zoomLevel: tilingState.zoomLevel,
+        panX: tilingState.panX,
+        panY: tilingState.panY,
+        rotation: tilingState.rotation,
+        colorScheme: tilingState.colorScheme,
+        showGridLines: tilingState.showGridLines,
+        patternParams: tilingState.patternParams
+      }
+    );
   };
 
-  const exportAsSVG = (filename: string, width: number, height: number) => {
+  const exportAsSVG = async (filename: string, width: number, height: number) => {
     // Create SVG representation of the current tiling
     const svgNamespace = 'http://www.w3.org/2000/svg';
     const canvas = document.querySelector('canvas');
@@ -145,7 +144,7 @@ export default function Home() {
     tempCanvas.height = height;
     const tempCtx = tempCanvas.getContext('2d');
     if (tempCtx) {
-      renderTilingForExport(tempCtx, width, height);
+      await renderTilingForExport(tempCtx, width, height);
       
       // Embed the rendered canvas as an image in the SVG
       const image = document.createElementNS(svgNamespace, 'image');
