@@ -28,38 +28,62 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
   const animationFrameRef = useRef<number>();
   const lastFrameTime = useRef<number>(0);
   const frameCount = useRef<number>(0);
+  const pendingRenderRef = useRef<boolean>(false);
+  const renderTimeoutRef = useRef<NodeJS.Timeout>();
 
   const renderTiling = useCallback(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
     
-    if (!ctx || !canvas) return;
+    if (!ctx || !canvas || pendingRenderRef.current) return;
 
+    pendingRenderRef.current = true;
     onStateChange({ isLoading: true });
 
-    const renderer = new TilingRenderer(ctx, canvas.width, canvas.height);
-    const { tileCount, renderTime } = renderer.renderTiling(tilingState.currentTiling, {
-      zoomLevel: tilingState.zoomLevel,
-      panX: tilingState.panX,
-      panY: tilingState.panY,
-      colorScheme: tilingState.colorScheme,
-      showGridLines: tilingState.showGridLines,
-      tileSize: tilingState.tileSize,
-      rotation: tilingState.rotation,
-      patternParams: tilingState.patternParams
-    });
+    // Use requestAnimationFrame for smooth rendering
+    const performRender = () => {
+      const renderer = new TilingRenderer(ctx, canvas.width, canvas.height);
+      const { tileCount, renderTime } = renderer.renderTiling(tilingState.currentTiling, {
+        zoomLevel: tilingState.zoomLevel,
+        panX: tilingState.panX,
+        panY: tilingState.panY,
+        colorScheme: tilingState.colorScheme,
+        showGridLines: tilingState.showGridLines,
+        tileSize: tilingState.tileSize,
+        rotation: tilingState.rotation,
+        patternParams: tilingState.patternParams
+      });
 
-    setCanvasState(prev => ({
-      ...prev,
-      tileCount,
-      renderTime,
-      width: canvas.width,
-      height: canvas.height,
-      context: ctx
-    }));
+      setCanvasState(prev => ({
+        ...prev,
+        tileCount,
+        renderTime,
+        width: canvas.width,
+        height: canvas.height,
+        context: ctx
+      }));
 
-    onStateChange({ isLoading: false });
+      onStateChange({ isLoading: false });
+      pendingRenderRef.current = false;
+    };
+
+    requestAnimationFrame(performRender);
   }, [tilingState, canvasRef, onStateChange]);
+
+  // Debounced render function for responsive panning
+  const debouncedRender = useCallback(() => {
+    if (renderTimeoutRef.current) {
+      clearTimeout(renderTimeoutRef.current);
+    }
+    
+    // Immediate render for fast interaction
+    if (isPanning) {
+      renderTiling();
+    } else {
+      // Debounced render for other changes
+      renderTimeoutRef.current = setTimeout(renderTiling, 50);
+    }
+  }, [renderTiling, isPanning]);
 
   const calculateFPS = useCallback(() => {
     const now = performance.now();
@@ -89,9 +113,13 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
   }, [calculateFPS]);
 
   useEffect(() => {
-    const timer = setTimeout(renderTiling, 100);
-    return () => clearTimeout(timer);
-  }, [renderTiling]);
+    debouncedRender();
+    return () => {
+      if (renderTimeoutRef.current) {
+        clearTimeout(renderTimeoutRef.current);
+      }
+    };
+  }, [debouncedRender]);
 
   // Notify parent of canvas state changes
   useEffect(() => {

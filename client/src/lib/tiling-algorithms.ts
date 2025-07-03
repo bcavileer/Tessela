@@ -70,7 +70,12 @@ export class TilingRenderer {
     }
 
     // Optimized rendering: batch operations for better performance
-    const visibleTiles = tiles.filter(tile => this.isInViewport(tile));
+    const transform = {
+      panX: options.panX,
+      panY: options.panY,
+      zoomLevel: options.zoomLevel
+    };
+    const visibleTiles = tiles.filter(tile => this.isInViewport(tile, transform));
     
     // Render fills first (reduces context switches)
     visibleTiles.forEach((tile, index) => {
@@ -431,7 +436,8 @@ export class TilingRenderer {
       currentTiles = this.substitutePenroseTiles(currentTiles);
     }
     
-    return currentTiles.filter(tile => this.isInViewport(tile));
+    // Return all tiles for now - viewport culling handled in main render
+    return currentTiles;
   }
 
   private generateInitialPenroseRhombi(tileSize: number): Tile[] {
@@ -539,11 +545,24 @@ export class TilingRenderer {
     return tiles;
   }
 
-  private isInViewport(tile: Tile): boolean {
-    return tile.vertices.some(vertex => 
-      vertex.x >= -this.width && vertex.x <= this.width * 2 &&
-      vertex.y >= -this.height && vertex.y <= this.height * 2
-    );
+  private isInViewport(tile: Tile, transform: { panX: number; panY: number; zoomLevel: number }): boolean {
+    // Generous padding for smooth panning - pre-render tiles outside viewport
+    const padding = Math.max(this.width, this.height) * 0.5; // 50% of viewport size
+    
+    // Calculate tile bounding box in screen coordinates
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const vertex of tile.vertices) {
+      const screenX = (vertex.x + transform.panX) * transform.zoomLevel;
+      const screenY = (vertex.y + transform.panY) * transform.zoomLevel;
+      minX = Math.min(minX, screenX);
+      minY = Math.min(minY, screenY);
+      maxX = Math.max(maxX, screenX);
+      maxY = Math.max(maxY, screenY);
+    }
+    
+    // Check if bounding box intersects with expanded viewport
+    return !(maxX < -padding || minX > this.width + padding || 
+             maxY < -padding || minY > this.height + padding);
   }
 
   private renderTile(tile: Tile, colorScheme: ColorScheme, index: number, showGridLines: boolean): void {
