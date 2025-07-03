@@ -96,34 +96,43 @@ export class TilingRenderer {
 
   private generateTriangularTiling(tileSize: number): Tile[] {
     const tiles: Tile[] = [];
-    const height = (tileSize * Math.sqrt(3)) / 2;
+    const triangleHeight = (tileSize * Math.sqrt(3)) / 2;
     const expandedWidth = this.width * 2;
     const expandedHeight = this.height * 2;
     
-    for (let row = 0; row < expandedHeight / height + 10; row++) {
-      for (let col = 0; col < expandedWidth / tileSize + 10; col++) {
-        const x = col * tileSize - expandedWidth / 2;
-        const y = row * height - expandedHeight / 2;
+    // For triangular tiling, we need proper spacing:
+    // - Horizontal spacing is half the triangle base (tileSize/2)
+    // - Vertical spacing is the triangle height
+    const horizontalSpacing = tileSize / 2;
+    const verticalSpacing = triangleHeight;
+    
+    for (let row = 0; row < expandedHeight / verticalSpacing + 10; row++) {
+      for (let col = 0; col < expandedWidth / horizontalSpacing + 10; col++) {
+        const x = col * horizontalSpacing - expandedWidth / 2;
+        const y = row * verticalSpacing - expandedHeight / 2;
         
-        if ((row + col) % 2 === 0) {
-          // Upward triangle
+        // Determine triangle orientation based on position
+        const isUpward = (row + col) % 2 === 0;
+        
+        if (isUpward) {
+          // Upward pointing triangle
           tiles.push({
             vertices: [
-              { x, y: y + height },
-              { x: x + tileSize / 2, y },
-              { x: x + tileSize, y: y + height }
+              { x, y: y + triangleHeight },                    // Bottom left
+              { x: x + tileSize, y: y + triangleHeight },      // Bottom right
+              { x: x + tileSize / 2, y }                       // Top center
             ],
-            center: { x: x + tileSize / 2, y: y + height / 2 }
+            center: { x: x + tileSize / 2, y: y + triangleHeight / 3 }
           });
         } else {
-          // Downward triangle
+          // Downward pointing triangle
           tiles.push({
             vertices: [
-              { x, y },
-              { x: x + tileSize, y },
-              { x: x + tileSize / 2, y: y + height }
+              { x, y },                                        // Top left
+              { x: x + tileSize, y },                          // Top right
+              { x: x + tileSize / 2, y: y + triangleHeight }   // Bottom center
             ],
-            center: { x: x + tileSize / 2, y: y + height / 2 }
+            center: { x: x + tileSize / 2, y: y + (2 * triangleHeight) / 3 }
           });
         }
       }
