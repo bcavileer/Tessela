@@ -248,7 +248,7 @@ export default function Home() {
       <div className="tessella-layout flex flex-1">
         {/* Sidebar */}
         <aside 
-          className={`tessella-sidebar bg-gray-100 shadow-sm border-r border-gray-200 flex flex-col transition-all duration-300 ease-in-out ${
+          className={`tessella-sidebar bg-white shadow-sm border-r border-gray-200 flex flex-col transition-all duration-300 ease-in-out ${
             sidebarCollapsed 
               ? 'w-0 overflow-hidden opacity-0' 
               : 'w-64 sm:w-72 lg:w-80 overflow-y-auto opacity-100'
