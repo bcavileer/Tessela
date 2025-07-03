@@ -14,7 +14,7 @@ const INITIAL_STATE: TilingState = {
   panX: 0,
   panY: 0,
   colorScheme: 'default',
-  showGridLines: false, // Disable grid lines by default for faster initial render
+  showGridLines: true, // Show grid lines by default to visualize mathematical structure
   animationSpeed: 'normal',
   tileSize: 40, // Larger tiles = fewer tiles = faster rendering
   rotation: 0,

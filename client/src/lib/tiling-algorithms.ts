@@ -82,8 +82,8 @@ export class TilingRenderer {
     
     // Render strokes separately if grid lines enabled
     if (options.showGridLines) {
-      this.ctx.strokeStyle = '#e5e7eb';
-      this.ctx.lineWidth = 0.5;
+      this.ctx.strokeStyle = '#d1d5db'; // Slightly darker gray for better visibility
+      this.ctx.lineWidth = 0.75; // Slightly thicker for better visibility
       visibleTiles.forEach((tile) => {
         this.ctx.beginPath();
         this.ctx.moveTo(tile.vertices[0].x, tile.vertices[0].y);
