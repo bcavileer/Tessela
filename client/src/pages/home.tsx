@@ -73,10 +73,10 @@ export default function Home() {
   const currentTilingDef = TILING_DEFINITIONS.find(t => t.id === tilingState.currentTiling);
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="tessella-app min-h-screen bg-gray-50">
       {/* Header */}
       <header 
-        className="shadow-sm border-b border-gray-200 sticky top-0 z-50 relative overflow-hidden"
+        className="tessella-header shadow-sm border-b border-gray-200 sticky top-0 z-50 relative overflow-hidden"
         style={{
           backgroundImage: `url(${tessellationBg})`,
           backgroundSize: 'cover',
@@ -85,15 +85,15 @@ export default function Home() {
         }}
       >
         <div className="absolute inset-0 bg-white/80 backdrop-blur-sm"></div>
-        <div className="max-w-full mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+        <div className="tessella-header-content max-w-full mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="flex justify-between items-center h-16">
-            <div className="flex items-center space-x-3">
+            <div className="tessella-logo flex items-center space-x-3">
               <div className="w-8 h-8 bg-primary-material rounded-lg flex items-center justify-center">
                 <Grid3X3 className="text-white h-5 w-5" />
               </div>
               <h1 className="text-xl font-medium text-gray-900">Tessella</h1>
             </div>
-            <div className="flex items-center space-x-4">
+            <div className="tessella-header-actions flex items-center space-x-4">
               <Button
                 variant="ghost"
                 size="sm"
@@ -113,33 +113,39 @@ export default function Home() {
         </div>
       </header>
 
-      <div className="flex min-h-screen">
+      <div className="tessella-layout flex min-h-screen">
         {/* Sidebar */}
-        <aside className="w-80 bg-white shadow-sm border-r border-gray-200 flex flex-col">
-          <TilingSidebar
-            currentTiling={tilingState.currentTiling}
-            onTilingSelect={handleTilingSelect}
-          />
+        <aside className="tessella-sidebar w-80 bg-white shadow-sm border-r border-gray-200 flex flex-col">
+          <div className="tessella-tiling-selector">
+            <TilingSidebar
+              currentTiling={tilingState.currentTiling}
+              onTilingSelect={handleTilingSelect}
+            />
+          </div>
           
-          <PatternControls
-            tilingState={tilingState}
-            onStateChange={updateTilingState}
-          />
+          <div className="tessella-pattern-controls">
+            <PatternControls
+              tilingState={tilingState}
+              onStateChange={updateTilingState}
+            />
+          </div>
           
-          <TilingControls
-            tilingState={tilingState}
-            onStateChange={updateTilingState}
-            onExportImage={handleExportImage}
-            onResetView={handleResetView}
-            onRegenerate={handleRegenerate}
-          />
+          <div className="tessella-tiling-controls">
+            <TilingControls
+              tilingState={tilingState}
+              onStateChange={updateTilingState}
+              onExportImage={handleExportImage}
+              onResetView={handleResetView}
+              onRegenerate={handleRegenerate}
+            />
+          </div>
         </aside>
 
         {/* Main Content */}
-        <main className="flex-1 flex flex-col">
+        <main className="tessella-main flex-1 flex flex-col">
           {/* Toolbar */}
-          <div className="bg-white border-b border-gray-200 p-4 flex items-center justify-between">
-            <div className="flex items-center space-x-4">
+          <div className="tessella-toolbar bg-white border-b border-gray-200 p-4 flex items-center justify-between">
+            <div className="tessella-tiling-info flex items-center space-x-4">
               <h2 className="text-lg font-medium text-gray-900">
                 {currentTilingDef?.name || 'Unknown Tiling'}
               </h2>
@@ -168,10 +174,12 @@ export default function Home() {
           </div>
 
           {/* Canvas */}
-          <TilingCanvas
-            tilingState={tilingState}
-            onStateChange={updateTilingState}
-          />
+          <div className="tessella-canvas-wrapper flex-1">
+            <TilingCanvas
+              tilingState={tilingState}
+              onStateChange={updateTilingState}
+            />
+          </div>
         </main>
       </div>
     </div>

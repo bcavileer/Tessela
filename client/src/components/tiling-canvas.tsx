@@ -164,10 +164,10 @@ export function TilingCanvas({ tilingState, onStateChange }: TilingCanvasProps) 
   };
 
   return (
-    <div ref={containerRef} className="flex-1 relative bg-white">
+    <div ref={containerRef} className="tiling-canvas-component flex-1 relative bg-white">
       <canvas
         ref={canvasRef}
-        className="w-full h-full cursor-move"
+        className="tiling-canvas w-full h-full cursor-move"
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
