@@ -12,6 +12,8 @@ export type ColorScheme = 'default' | 'rainbow' | 'monochrome' | 'pastel' | 'oce
 
 export type AnimationSpeed = 'slow' | 'normal' | 'fast' | 'instant';
 
+export type RenderingMode = 'canvas2d' | 'webgl';
+
 export interface TilingDefinition {
   id: TilingType;
   name: string;
@@ -34,6 +36,7 @@ export interface TilingState {
   tileSize: number;
   rotation: number;
   isLoading: boolean;
+  renderingMode: RenderingMode;
   // Pattern-specific parameters
   patternParams: PatternParameters;
 }

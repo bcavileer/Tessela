@@ -21,6 +21,7 @@ const INITIAL_STATE: TilingState = {
   tileSize: 40, // Larger tiles = fewer tiles = faster rendering
   rotation: 0,
   isLoading: false,
+  renderingMode: 'canvas2d',
   patternParams: {
     truncationLevel: 0.3,
     squareSize: 1.0,

@@ -1,4 +1,4 @@
-import { TilingState, ColorScheme, AnimationSpeed } from '@/types/tiling';
+import { TilingState, ColorScheme, AnimationSpeed, RenderingMode } from '@/types/tiling';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
@@ -188,6 +188,31 @@ export function TilingControls({
             <SelectItem value="instant">Instant</SelectItem>
           </SelectContent>
         </Select>
+      </div>
+
+      {/* Rendering Mode */}
+      <div className="mb-6">
+        <Label className="block text-sm font-medium text-gray-900 mb-2">
+          Rendering Engine
+        </Label>
+        <Select 
+          value={tilingState.renderingMode} 
+          onValueChange={(mode: RenderingMode) => onStateChange({ renderingMode: mode })}
+        >
+          <SelectTrigger className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="canvas2d">Canvas 2D (CPU)</SelectItem>
+            <SelectItem value="webgl">WebGL (GPU)</SelectItem>
+          </SelectContent>
+        </Select>
+        <div className="text-xs text-gray-500 mt-1">
+          {tilingState.renderingMode === 'webgl' 
+            ? '🚀 GPU-accelerated rendering for better performance'
+            : '🖥️ Standard CPU rendering'
+          }
+        </div>
       </div>
 
       {/* Action Buttons */}
