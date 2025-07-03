@@ -58,7 +58,7 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
     return false;
   }, [tilingState]);
 
-  // Simplified, direct rendering without complex throttling
+  // Optimized async rendering with proper idle detection
   const renderTiling = useCallback(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
@@ -69,73 +69,86 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
     const hasChanged = hasStateChanged();
     
     if (!hasChanged) {
-      // No render needed - set FPS to 0 and exit
+      // No render needed - set to idle state
       setCanvasState(prev => ({ ...prev, fps: 0 }));
       setIsRenderingActive(false);
       return;
     }
 
-    setIsRenderingActive(true);
+    // Use requestAnimationFrame for smooth, non-blocking rendering
     pendingRenderRef.current = true;
-
-    const renderStart = performance.now();
+    setIsRenderingActive(true);
     
-    // Direct rendering without requestAnimationFrame for better responsiveness
-    const renderer = new TilingRenderer(ctx, canvas.width, canvas.height);
-    const { tileCount, renderTime } = renderer.renderTiling(tilingState.currentTiling, {
-      zoomLevel: tilingState.zoomLevel,
-      panX: tilingState.panX,
-      panY: tilingState.panY,
-      colorScheme: tilingState.colorScheme,
-      showGridLines: tilingState.showGridLines,
-      tileSize: tilingState.tileSize,
-      rotation: tilingState.rotation,
-      patternParams: tilingState.patternParams
+    requestAnimationFrame(() => {
+      const renderStart = performance.now();
+      
+      try {
+        const renderer = new TilingRenderer(ctx, canvas.width, canvas.height);
+        const { tileCount, renderTime } = renderer.renderTiling(tilingState.currentTiling, {
+          zoomLevel: tilingState.zoomLevel,
+          panX: tilingState.panX,
+          panY: tilingState.panY,
+          colorScheme: tilingState.colorScheme,
+          showGridLines: tilingState.showGridLines,
+          tileSize: tilingState.tileSize,
+          rotation: tilingState.rotation,
+          patternParams: tilingState.patternParams
+        });
+
+        // Calculate FPS based on actual renders
+        actualRenderCount.current++;
+        const now = performance.now();
+        
+        if (now - lastFPSUpdate.current >= 1000) {
+          const fps = actualRenderCount.current; // Simple: renders per second
+          setCanvasState(prev => ({
+            ...prev,
+            tileCount,
+            renderTime,
+            width: canvas.width,
+            height: canvas.height,
+            context: ctx,
+            fps: Math.min(fps, 60) // Cap at 60
+          }));
+          actualRenderCount.current = 0;
+          lastFPSUpdate.current = now;
+        } else {
+          setCanvasState(prev => ({
+            ...prev,
+            tileCount,
+            renderTime,
+            width: canvas.width,
+            height: canvas.height,
+            context: ctx
+          }));
+        }
+        
+      } catch (error) {
+        console.error('Rendering error:', error);
+      } finally {
+        pendingRenderRef.current = false;
+        
+        // Set to idle after a short delay
+        setTimeout(() => {
+          if (!pendingRenderRef.current) {
+            setIsRenderingActive(false);
+          }
+        }, 100);
+      }
     });
-
-    // Calculate FPS based on actual renders
-    actualRenderCount.current++;
-    const now = performance.now();
-    
-    if (now - lastFPSUpdate.current >= 1000) {
-      const fps = actualRenderCount.current; // Simple: renders per second
-      setCanvasState(prev => ({
-        ...prev,
-        tileCount,
-        renderTime,
-        width: canvas.width,
-        height: canvas.height,
-        context: ctx,
-        fps: Math.min(fps, 60) // Cap at 60
-      }));
-      actualRenderCount.current = 0;
-      lastFPSUpdate.current = now;
-    } else {
-      setCanvasState(prev => ({
-        ...prev,
-        tileCount,
-        renderTime,
-        width: canvas.width,
-        height: canvas.height,
-        context: ctx
-      }));
-    }
-    
-    pendingRenderRef.current = false;
-    setIsRenderingActive(false);
-  }, [tilingState, canvasRef, onStateChange, hasStateChanged]);
+  }, [tilingState, canvasRef, hasStateChanged]);
 
   // Throttled render to prevent excessive calls during rapid mouse movement
   const throttledRender = useCallback(() => {
-    const now = performance.now();
-    
-    // Simple throttle: max 60 FPS
-    if (now - lastRenderTime.current < 16) {
-      return;
+    // Cancel any existing render timeout
+    if (renderTimeoutRef.current) {
+      clearTimeout(renderTimeoutRef.current);
     }
     
-    lastRenderTime.current = now;
-    renderTiling();
+    // Debounce renders to avoid excessive calls during rapid state changes
+    renderTimeoutRef.current = setTimeout(() => {
+      renderTiling();
+    }, 16); // ~60 FPS max
   }, [renderTiling]);
 
   // Remove the separate animation loop since we're tracking FPS in renderTiling
@@ -149,6 +162,13 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
 
   useEffect(() => {
     throttledRender();
+    
+    // Cleanup on unmount or state change
+    return () => {
+      if (renderTimeoutRef.current) {
+        clearTimeout(renderTimeoutRef.current);
+      }
+    };
   }, [throttledRender]);
 
   // Notify parent of canvas state changes
@@ -176,24 +196,18 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
     }
 
     if (isPanning) {
-      const now = performance.now();
-      
-      // Throttle mouse movement to prevent excessive renders
-      if (now - lastPanTime.current < 16) { // ~60 FPS limit
-        return;
-      }
-      
-      lastPanTime.current = now;
-      
       const deltaX = e.clientX - lastMousePos.x;
       const deltaY = e.clientY - lastMousePos.y;
       
-      onStateChange({
-        panX: tilingState.panX + deltaX,
-        panY: tilingState.panY + deltaY
-      });
-      
-      setLastMousePos({ x: e.clientX, y: e.clientY });
+      // Only update if movement is significant (reduces micro-movements)
+      if (Math.abs(deltaX) > 0.5 || Math.abs(deltaY) > 0.5) {
+        onStateChange({
+          panX: tilingState.panX + deltaX,
+          panY: tilingState.panY + deltaY
+        });
+        
+        setLastMousePos({ x: e.clientX, y: e.clientY });
+      }
     }
   };
 
@@ -239,15 +253,6 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
   const handleTouchMove = (e: React.TouchEvent) => {
     e.preventDefault();
     
-    const now = performance.now();
-    
-    // Throttle touch movements to prevent excessive renders
-    if (now - lastPanTime.current < 16) { // ~60 FPS limit
-      return;
-    }
-    
-    lastPanTime.current = now;
-    
     if (e.touches.length === 2 && lastTouchDistance !== null) {
       // Two finger move - pinch zoom
       const touch1 = e.touches[0];
@@ -266,12 +271,15 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
       const deltaX = touch.clientX - lastMousePos.x;
       const deltaY = touch.clientY - lastMousePos.y;
       
-      onStateChange({
-        panX: tilingState.panX + deltaX,
-        panY: tilingState.panY + deltaY
-      });
-      
-      setLastMousePos({ x: touch.clientX, y: touch.clientY });
+      // Only update if movement is significant (reduces micro-movements)
+      if (Math.abs(deltaX) > 0.5 || Math.abs(deltaY) > 0.5) {
+        onStateChange({
+          panX: tilingState.panX + deltaX,
+          panY: tilingState.panY + deltaY
+        });
+        
+        setLastMousePos({ x: touch.clientX, y: touch.clientY });
+      }
     }
   };
 
