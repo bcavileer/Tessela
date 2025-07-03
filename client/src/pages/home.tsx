@@ -295,9 +295,9 @@ export default function Home() {
         </main>
       </div>
 
-      {/* Canvas Status Bar - Fixed at bottom of main content area */}
-      <div className="canvas-status-bar fixed bottom-4 left-80 right-4 z-50">
-        <div className="status-bar-content bg-white/90 backdrop-blur-sm rounded-lg shadow-md border border-gray-200 p-3">
+      {/* Canvas Status Bar - Centered at bottom of main content area */}
+      <div className="canvas-status-bar fixed bottom-4 left-80 right-4 z-50 flex justify-center">
+        <div className="status-bar-content bg-white/90 backdrop-blur-sm rounded-lg shadow-md border border-gray-200 p-3 max-w-2xl w-full">
           <div className="status-bar-inner flex items-center justify-between text-sm">
             <div className="status-left-section flex items-center space-x-6">
               <span className="coordinates-display text-gray-600">
