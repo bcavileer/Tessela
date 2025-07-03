@@ -255,6 +255,10 @@ export default function Home() {
           }`} 
           style={{ height: 'calc(100vh - 4rem)', minWidth: sidebarCollapsed ? '0' : '16rem' }}
         >
+          {/* Test element to verify updates */}
+          <div className="bg-yellow-400 text-black p-2 text-center font-bold">
+            🔧 TESTING UPDATE - Can you see this yellow banner?
+          </div>
           <div className="tessella-tiling-selector">
             <TilingSidebar
               currentTiling={tilingState.currentTiling}
