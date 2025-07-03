@@ -247,14 +247,11 @@ export default function Home() {
 
       <div className="tessella-layout flex flex-1">
         {/* Sidebar */}
-        <aside 
-          className={`tessella-sidebar bg-white shadow-sm border-r border-gray-200 flex flex-col transition-all duration-300 ease-in-out ${
-            sidebarCollapsed 
-              ? 'w-0 overflow-hidden opacity-0' 
-              : 'w-64 sm:w-72 lg:w-80 overflow-y-auto opacity-100'
-          }`} 
-          style={{ height: 'calc(100vh - 4rem)', minWidth: sidebarCollapsed ? '0' : '16rem' }}
-        >
+        {!sidebarCollapsed && (
+          <aside 
+            className="tessella-sidebar bg-white shadow-sm border-r border-gray-200 flex flex-col overflow-y-auto w-64 sm:w-72 lg:w-80 transition-all duration-300 ease-in-out" 
+            style={{ height: 'calc(100vh - 4rem)', minWidth: '16rem' }}
+          >
           <div className="tessella-tiling-selector">
             <TilingSidebar
               currentTiling={tilingState.currentTiling}
@@ -278,7 +275,8 @@ export default function Home() {
               onRegenerate={handleRegenerate}
             />
           </div>
-        </aside>
+          </aside>
+        )}
 
         {/* Main Content */}
         <main className="tessella-main flex-1 flex flex-col" style={{ height: 'calc(100vh - 4rem)' }}>
