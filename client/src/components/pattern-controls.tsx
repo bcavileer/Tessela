@@ -2,6 +2,7 @@ import { TilingState, TilingType, PatternParameters } from '@/types/tiling';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 
 interface PatternControlsProps {
   tilingState: TilingState;
@@ -237,11 +238,17 @@ export function PatternControls({ tilingState, onStateChange }: PatternControlsP
   }
 
   return (
-    <div className="p-6 border-b border-gray-100">
-      <h3 className="text-sm font-medium text-gray-600 uppercase tracking-wide mb-4">
-        Pattern Properties
-      </h3>
-      {patternControls}
+    <div className="p-4 border-b border-gray-100">
+      <Accordion type="single" defaultValue="pattern-properties" className="w-full">
+        <AccordionItem value="pattern-properties" className="border border-gray-200 rounded-lg">
+          <AccordionTrigger className="px-3 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:no-underline">
+            Pattern Properties
+          </AccordionTrigger>
+          <AccordionContent className="px-3 pb-3">
+            {patternControls}
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
     </div>
   );
 }
