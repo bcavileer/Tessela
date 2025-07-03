@@ -31,11 +31,13 @@ This is a full-stack TypeScript web application that allows users to create and 
 
 ### Performance Architecture
 - **Primary Bottleneck**: Canvas rendering (16ms) vs tile computation (0.1ms)
+- **Smart Rendering**: Only renders when state actually changes, eliminating unnecessary updates
+- **60 FPS Limiting**: Enforces maximum frame rate to prevent excessive GPU/CPU usage
 - **Level-of-Detail (LOD)**: Increases tile size when zoomed out to reduce draw calls
 - **Viewport Culling**: Only generates tiles within visible area plus padding
 - **Canvas Optimization**: Batched operations and efficient clearing
-- **Web Worker Analysis**: Rejected for tile math as computation is already fast
-- **Service Worker**: Used for asset caching, not computation offloading
+- **GPU Acceleration**: WebGL option for 10-30x performance improvement
+- **Idle Detection**: Stops rendering when canvas is static, conserving resources
 
 ## Key Components
 

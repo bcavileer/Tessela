@@ -21,6 +21,7 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
     renderTime: 0,
     fps: 60
   });
+  const [isRenderingActive, setIsRenderingActive] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
   const [lastMousePos, setLastMousePos] = useState({ x: 0, y: 0 });
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
@@ -31,6 +32,31 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
   const pendingRenderRef = useRef<boolean>(false);
   const renderTimeoutRef = useRef<NodeJS.Timeout>();
   const lastPanTime = useRef<number>(0);
+  const lastRenderTime = useRef<number>(0);
+  const frameInterval = 1000 / 60; // 60 FPS limit
+  const lastTilingStateRef = useRef<string>('');
+
+  // Check if state has actually changed to avoid unnecessary renders
+  const hasStateChanged = useCallback(() => {
+    const currentStateKey = JSON.stringify({
+      tiling: tilingState.currentTiling,
+      zoom: Math.round(tilingState.zoomLevel * 100) / 100, // Round to avoid micro-changes
+      panX: Math.round(tilingState.panX),
+      panY: Math.round(tilingState.panY),
+      colorScheme: tilingState.colorScheme,
+      gridLines: tilingState.showGridLines,
+      tileSize: tilingState.tileSize,
+      rotation: tilingState.rotation,
+      renderMode: tilingState.renderingMode,
+      patternParams: tilingState.patternParams
+    });
+    
+    if (currentStateKey !== lastTilingStateRef.current) {
+      lastTilingStateRef.current = currentStateKey;
+      return true;
+    }
+    return false;
+  }, [tilingState]);
 
   const renderTiling = useCallback(() => {
     const canvas = canvasRef.current;
@@ -38,6 +64,23 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
     
     if (!ctx || !canvas || pendingRenderRef.current) return;
 
+    // Skip render if nothing changed
+    if (!hasStateChanged()) {
+      setIsRenderingActive(false);
+      return;
+    }
+
+    setIsRenderingActive(true);
+
+    // Enforce 60 FPS limit
+    const now = performance.now();
+    if (now - lastRenderTime.current < frameInterval) {
+      // Schedule render for next available frame slot
+      setTimeout(() => renderTiling(), frameInterval - (now - lastRenderTime.current));
+      return;
+    }
+
+    lastRenderTime.current = now;
     pendingRenderRef.current = true;
 
     // Use requestAnimationFrame for smooth rendering
@@ -58,7 +101,6 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
 
       // Calculate actual render FPS
       frameCount.current++;
-      const now = performance.now();
       if (now - lastFrameTime.current >= 1000) {
         const renderFPS = Math.round((frameCount.current * 1000) / (now - lastFrameTime.current));
         setCanvasState(prev => ({
@@ -84,20 +126,15 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
       }
       
       pendingRenderRef.current = false;
+      
+      // Set rendering as idle after completion
+      setTimeout(() => setIsRenderingActive(false), 100);
     });
-  }, [tilingState, canvasRef, onStateChange]);
+  }, [tilingState, canvasRef, onStateChange, hasStateChanged, frameInterval]);
 
-  // Throttled render for smooth panning (16ms = 60fps max)
-  const throttledRender = useCallback(() => {
-    const now = performance.now();
-    
-    // Throttle to ~60fps for smooth panning
-    if (now - lastPanTime.current < 16) {
-      return;
-    }
-    
-    lastPanTime.current = now;
-    renderTiling();
+  // Smart render that respects 60 FPS limit and only renders on changes
+  const smartRender = useCallback(() => {
+    renderTiling(); // Now includes built-in state change detection and FPS limiting
   }, [renderTiling]);
 
   // Remove the separate animation loop since we're tracking FPS in renderTiling
@@ -110,13 +147,13 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
   }, []);
 
   useEffect(() => {
-    throttledRender();
+    smartRender();
     return () => {
       if (renderTimeoutRef.current) {
         clearTimeout(renderTimeoutRef.current);
       }
     };
-  }, [throttledRender]);
+  }, [smartRender]);
 
   // Notify parent of canvas state changes
   useEffect(() => {
