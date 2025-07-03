@@ -6,6 +6,7 @@ import { PatternControls } from '@/components/pattern-controls';
 import { TilingState, TilingType } from '@/types/tiling';
 import { Button } from '@/components/ui/button';
 import { Grid3X3, HelpCircle, Settings } from 'lucide-react';
+import tessellationBg from '@assets/Gemini_Generated_Image_oe2qqyoe2qqyoe2q_1751502459458.png';
 
 const INITIAL_STATE: TilingState = {
   currentTiling: 'hexagonal',
@@ -74,8 +75,17 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Header */}
-      <header className="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-50">
-        <div className="max-w-full mx-auto px-4 sm:px-6 lg:px-8">
+      <header 
+        className="shadow-sm border-b border-gray-200 sticky top-0 z-50 relative overflow-hidden"
+        style={{
+          backgroundImage: `url(${tessellationBg})`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundRepeat: 'no-repeat'
+        }}
+      >
+        <div className="absolute inset-0 bg-white/80 backdrop-blur-sm"></div>
+        <div className="max-w-full mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="flex justify-between items-center h-16">
             <div className="flex items-center space-x-3">
               <div className="w-8 h-8 bg-primary-material rounded-lg flex items-center justify-center">
