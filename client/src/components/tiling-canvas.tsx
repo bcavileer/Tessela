@@ -207,31 +207,31 @@ export function TilingCanvas({ tilingState, onStateChange }: TilingCanvasProps) 
       </div>
 
       {/* Status Bar */}
-      <div className="absolute bottom-4 left-4 right-4">
-        <div className="bg-white/90 backdrop-blur-sm rounded-lg shadow-md border border-gray-200 p-3">
-          <div className="flex items-center justify-between text-sm">
-            <div className="flex items-center space-x-6">
-              <span className="text-gray-600">
+      <div className="canvas-status-bar absolute bottom-4 left-4 right-4">
+        <div className="status-bar-content bg-white/90 backdrop-blur-sm rounded-lg shadow-md border border-gray-200 p-3">
+          <div className="status-bar-inner flex items-center justify-between text-sm">
+            <div className="status-left-section flex items-center space-x-6">
+              <span className="coordinates-display text-gray-600">
                 <MousePointer className="inline h-3 w-3 mr-1" />
-                Coordinates: <span className="font-mono">x: {mousePos.x}, y: {mousePos.y}</span>
+                Coordinates: <span className="coordinate-values font-mono">x: {mousePos.x}, y: {mousePos.y}</span>
               </span>
-              <span className="text-gray-600">
-                Scale: <span className="font-mono">{Math.round(tilingState.zoomLevel * 100)}%</span>
+              <span className="scale-display text-gray-600">
+                Scale: <span className="scale-value font-mono">{Math.round(tilingState.zoomLevel * 100)}%</span>
               </span>
             </div>
-            <div className="flex items-center space-x-4">
-              <span className="text-gray-600">
-                Render Time: <span className="font-mono">{Math.round(canvasState.renderTime)}ms</span>
+            <div className="status-right-section flex items-center space-x-4">
+              <span className="render-time-display text-gray-600">
+                Render Time: <span className="render-time-value font-mono">{Math.round(canvasState.renderTime)}ms</span>
               </span>
-              <span className="text-gray-600">
-                <span className="inline-block w-2 h-2 bg-green-500 rounded-full mr-1"></span>
-                {canvasState.fps} FPS
+              <span className="fps-display text-gray-600">
+                <span className="fps-indicator inline-block w-2 h-2 bg-green-500 rounded-full mr-1"></span>
+                <span className="fps-value">{canvasState.fps} FPS</span>
               </span>
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={handleFullscreen}
-                className="text-primary hover:text-primary-dark"
+                className="fullscreen-btn text-primary hover:text-primary-dark"
               >
                 <Maximize className="h-4 w-4" />
               </Button>
@@ -242,10 +242,10 @@ export function TilingCanvas({ tilingState, onStateChange }: TilingCanvasProps) 
 
       {/* Loading Indicator */}
       {tilingState.isLoading && (
-        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
-          <div className="bg-white rounded-lg shadow-lg p-4 flex items-center space-x-3">
-            <div className="animate-spin w-6 h-6 border-2 border-primary border-t-transparent rounded-full"></div>
-            <span className="text-gray-700">Generating tiling...</span>
+        <div className="loading-overlay absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
+          <div className="loading-content bg-white rounded-lg shadow-lg p-4 flex items-center space-x-3">
+            <div className="loading-spinner animate-spin w-6 h-6 border-2 border-primary border-t-transparent rounded-full"></div>
+            <span className="loading-text text-gray-700">Generating tiling...</span>
           </div>
         </div>
       )}
