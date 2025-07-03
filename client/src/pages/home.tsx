@@ -248,17 +248,13 @@ export default function Home() {
       <div className="tessella-layout flex flex-1">
         {/* Sidebar */}
         <aside 
-          className={`tessella-sidebar bg-red-100 shadow-sm border-r border-red-300 flex flex-col transition-all duration-300 ease-in-out ${
+          className={`tessella-sidebar bg-gray-100 shadow-sm border-r border-gray-200 flex flex-col transition-all duration-300 ease-in-out ${
             sidebarCollapsed 
               ? 'w-0 overflow-hidden opacity-0' 
               : 'w-64 sm:w-72 lg:w-80 overflow-y-auto opacity-100'
           }`} 
           style={{ height: 'calc(100vh - 4rem)', minWidth: sidebarCollapsed ? '0' : '16rem' }}
         >
-          {/* Test element to verify updates */}
-          <div className="bg-yellow-400 text-black p-2 text-center font-bold">
-            🔧 TESTING UPDATE - Can you see this yellow banner?
-          </div>
           <div className="tessella-tiling-selector">
             <TilingSidebar
               currentTiling={tilingState.currentTiling}
