@@ -5,7 +5,7 @@ import { TilingControls } from '@/components/tiling-controls';
 import { PatternControls } from '@/components/pattern-controls';
 import { TilingState, TilingType, CanvasState } from '@/types/tiling';
 import { Button } from '@/components/ui/button';
-import { Grid3X3, HelpCircle, Settings, MousePointer, Maximize } from 'lucide-react';
+import { Grid3X3, HelpCircle, Settings, MousePointer, Maximize, Menu, X } from 'lucide-react';
 import tessellationBg from '@assets/tessela_header-min_1751503903193.png';
 
 const INITIAL_STATE: TilingState = {
@@ -43,6 +43,7 @@ export default function Home() {
     fps: 60
   });
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   const updateTilingState = (updates: Partial<TilingState>) => {
     setTilingState(prev => ({ ...prev, ...updates }));
@@ -181,6 +182,10 @@ export default function Home() {
     }, 100);
   };
 
+  const toggleSidebar = () => {
+    setSidebarCollapsed(!sidebarCollapsed);
+  };
+
   const currentTilingDef = TILING_DEFINITIONS.find(t => t.id === tilingState.currentTiling);
 
   return (
@@ -199,6 +204,15 @@ export default function Home() {
         <div className="tessella-header-content max-w-full mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="flex justify-between items-center h-16">
             <div className="tessella-logo flex items-center space-x-3">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={toggleSidebar}
+                className="sidebar-toggle-btn text-gray-500 hover:text-primary-material p-2"
+                title={sidebarCollapsed ? "Show Sidebar" : "Hide Sidebar"}
+              >
+                {sidebarCollapsed ? <Menu className="h-5 w-5" /> : <X className="h-5 w-5" />}
+              </Button>
               <div className="w-8 h-8 bg-primary-material rounded-lg flex items-center justify-center">
                 <Grid3X3 className="text-white h-5 w-5" />
               </div>
@@ -226,7 +240,14 @@ export default function Home() {
 
       <div className="tessella-layout flex flex-1">
         {/* Sidebar */}
-        <aside className="tessella-sidebar w-64 sm:w-72 lg:w-80 bg-white shadow-sm border-r border-gray-200 flex flex-col overflow-y-auto flex-shrink-0" style={{ height: 'calc(100vh - 4rem)', minWidth: '16rem' }}>
+        <aside 
+          className={`tessella-sidebar bg-white shadow-sm border-r border-gray-200 flex flex-col overflow-y-auto flex-shrink-0 transition-all duration-300 ease-in-out ${
+            sidebarCollapsed 
+              ? '-ml-64 sm:-ml-72 lg:-ml-80 w-64 sm:w-72 lg:w-80' 
+              : 'ml-0 w-64 sm:w-72 lg:w-80'
+          }`} 
+          style={{ height: 'calc(100vh - 4rem)', minWidth: sidebarCollapsed ? '0' : '16rem' }}
+        >
           <div className="tessella-tiling-selector">
             <TilingSidebar
               currentTiling={tilingState.currentTiling}
@@ -296,7 +317,11 @@ export default function Home() {
       </div>
 
       {/* Canvas Status Bar - Responsive positioning and layout */}
-      <div className="canvas-status-bar fixed bottom-4 z-50 pointer-events-none left-64 sm:left-72 lg:left-80 right-0 justify-center flex px-4">
+      <div 
+        className={`canvas-status-bar fixed bottom-4 z-50 pointer-events-none right-0 justify-center flex px-4 transition-all duration-300 ease-in-out ${
+          sidebarCollapsed ? 'left-0' : 'left-64 sm:left-72 lg:left-80'
+        }`}
+      >
         <div className="status-bar-content bg-white/90 backdrop-blur-sm rounded-lg shadow-md border border-gray-200 p-3 pointer-events-auto">
           <div className="status-bar-inner flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 lg:gap-6 text-sm">
             {/* Top row / Left section on larger screens */}
