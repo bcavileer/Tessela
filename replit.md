@@ -91,6 +91,10 @@ This is a full-stack TypeScript web application that allows users to create and 
 
 ```
 Changelog:
+- July 03, 2025. Implemented complete PWA functionality: service worker for offline caching, install prompts, proper manifest with Tessella branding
+- July 03, 2025. Added performance optimizations: level-of-detail rendering, viewport culling, canvas optimization (identified rendering as bottleneck vs computation)
+- July 03, 2025. Integrated new Tessella logo: colorful hexagonal design, comprehensive favicon support, updated branding throughout app
+- July 03, 2025. Added collapsible sidebar: smooth slide animations, responsive toggle button, adaptive canvas status bar positioning
 - July 03, 2025. Fixed sidebar responsiveness: adaptive widths (16rem→18rem→20rem), minimum width protection, prevented disappearing on narrow viewports
 - July 03, 2025. Enhanced export system: fixed async rendering bug, added multiple size presets (720p, 1080p, 4K, custom), improved quality controls with proper image generation
 - July 03, 2025. Improved canvas status bar: responsive layout with visual separation, centered positioning in main area, adaptive stacking for narrow viewports
