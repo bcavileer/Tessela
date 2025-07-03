@@ -199,7 +199,7 @@ export default function Home() {
           </div>
 
           {/* Canvas */}
-          <div className="tessella-canvas-wrapper flex-1">
+          <div className="tessella-canvas-wrapper flex-1 flex flex-col">
             <TilingCanvas
               tilingState={tilingState}
               onStateChange={updateTilingState}
