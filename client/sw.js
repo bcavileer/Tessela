@@ -1,5 +1,5 @@
 // Service Worker for Tessella PWA
-const CACHE_NAME = 'tessella-v5-collapsible-fix';
+const CACHE_NAME = 'tessella-v6-optimized';
 const urlsToCache = [
   '/',
   '/src/main.tsx',
