@@ -239,7 +239,7 @@ export function PatternControls({ tilingState, onStateChange }: PatternControlsP
 
   return (
     <div className="p-3 border-b border-gray-100">
-      <Accordion type="single" defaultValue="pattern-properties" className="w-full">
+      <Accordion type="single" collapsible defaultValue="pattern-properties" className="w-full">
         <AccordionItem value="pattern-properties" className="border border-gray-200 rounded-lg">
           <AccordionTrigger className="px-3 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:no-underline">
             Pattern Properties
