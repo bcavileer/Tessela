@@ -10,7 +10,8 @@ import {
   Pentagon,
   Star,
   Sparkles,
-  Grid2X2
+  Grid2X2,
+  X
 } from 'lucide-react';
 
 const TILING_DEFINITIONS: TilingDefinition[] = [
@@ -122,9 +123,10 @@ const getIconComponent = (tilingId: TilingType) => {
 interface TilingSidebarProps {
   currentTiling: TilingType;
   onTilingSelect: (tiling: TilingType) => void;
+  onToggleSidebar?: () => void;
 }
 
-export function TilingSidebar({ currentTiling, onTilingSelect }: TilingSidebarProps) {
+export function TilingSidebar({ currentTiling, onTilingSelect, onToggleSidebar }: TilingSidebarProps) {
   const regularTilings = TILING_DEFINITIONS.filter(t => t.type === 'Regular');
   const semiRegularTilings = TILING_DEFINITIONS.filter(t => t.type === 'Semi-Regular');
   const nonPeriodicTilings = TILING_DEFINITIONS.filter(t => t.type === 'Non-Periodic');
@@ -169,43 +171,60 @@ export function TilingSidebar({ currentTiling, onTilingSelect }: TilingSidebarPr
   };
 
   return (
-    <div className="p-3 border-b border-gray-100">
-      <h2 className="text-base font-medium text-gray-900 mb-3">Tiling Patterns</h2>
+    <div className="border-b border-gray-100">
+      {/* Sidebar Toggle Button */}
+      <div className="p-3 border-b border-gray-100">
+        <div className="flex justify-end">
+          {onToggleSidebar && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onToggleSidebar}
+              className="text-gray-500 hover:text-gray-700 p-2"
+              title="Hide Sidebar"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          )}
+        </div>
+      </div>
       
-      <Accordion type="single" collapsible defaultValue="tiling-patterns" className="w-full">
-        <AccordionItem value="tiling-patterns" className="border border-gray-200 rounded-lg">
-          <AccordionTrigger className="px-3 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:no-underline">
-            All Tiling Patterns
-          </AccordionTrigger>
-          <AccordionContent className="px-3 pb-3">
-            <div className="space-y-4">
-              {/* Regular Tilings Section */}
-              <div>
-                <h3 className="text-xs font-medium text-gray-600 mb-2">Regular Tilings</h3>
-                <div className="space-y-1">
-                  {regularTilings.map(renderTilingButton)}
+      <div className="p-3">
+        <Accordion type="single" collapsible defaultValue="tiling-patterns" className="w-full">
+          <AccordionItem value="tiling-patterns" className="border border-gray-200 rounded-lg">
+            <AccordionTrigger className="px-3 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:no-underline">
+              Patterns
+            </AccordionTrigger>
+            <AccordionContent className="px-3 pb-3">
+              <div className="space-y-4">
+                {/* Regular Tilings Section */}
+                <div>
+                  <h3 className="text-xs font-medium text-gray-600 mb-2">Regular Tilings</h3>
+                  <div className="space-y-1">
+                    {regularTilings.map(renderTilingButton)}
+                  </div>
                 </div>
-              </div>
 
-              {/* Semi-regular Tilings Section */}
-              <div>
-                <h3 className="text-xs font-medium text-gray-600 mb-2">Semi-Regular Tilings</h3>
-                <div className="space-y-1">
-                  {semiRegularTilings.map(renderTilingButton)}
+                {/* Semi-regular Tilings Section */}
+                <div>
+                  <h3 className="text-xs font-medium text-gray-600 mb-2">Semi-Regular Tilings</h3>
+                  <div className="space-y-1">
+                    {semiRegularTilings.map(renderTilingButton)}
+                  </div>
                 </div>
-              </div>
 
-              {/* Non-periodic Tilings Section */}
-              <div>
-                <h3 className="text-xs font-medium text-gray-600 mb-2">Non-Periodic Tilings</h3>
-                <div className="space-y-1">
-                  {nonPeriodicTilings.map(renderTilingButton)}
+                {/* Non-periodic Tilings Section */}
+                <div>
+                  <h3 className="text-xs font-medium text-gray-600 mb-2">Non-Periodic Tilings</h3>
+                  <div className="space-y-1">
+                    {nonPeriodicTilings.map(renderTilingButton)}
+                  </div>
                 </div>
               </div>
-            </div>
-          </AccordionContent>
-        </AccordionItem>
-      </Accordion>
+            </AccordionContent>
+          </AccordionItem>
+        </Accordion>
+      </div>
     </div>
   );
 }
