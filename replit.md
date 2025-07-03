@@ -91,6 +91,8 @@ This is a full-stack TypeScript web application that allows users to create and 
 
 ```
 Changelog:
+- July 03, 2025. Enhanced export system: fixed async rendering bug, added multiple size presets (720p, 1080p, 4K, custom), improved quality controls with proper image generation
+- July 03, 2025. Improved canvas status bar: responsive layout with visual separation, centered positioning in main area, adaptive stacking for narrow viewports
 - July 03, 2025. Enhanced zoom controls: desktop mouse wheel now requires Ctrl key, mobile pinch-to-zoom preserved for better UX
 - July 03, 2025. Optimized full-viewport layout: moved canvas status bar to webpage bottom, made sidebar scrollable, canvas now extends to full viewport height
 - July 03, 2025. Added comprehensive semantic CSS class names throughout all components for developer reference
