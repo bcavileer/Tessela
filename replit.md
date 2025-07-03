@@ -103,6 +103,7 @@ This is a full-stack TypeScript web application that allows users to create and 
 
 ```
 Changelog:
+- July 03, 2025. Created compact collapsible sidebar: reduced tiling pattern spacing, added accordion sections for all controls (Tiling Patterns, Pattern Properties, View Controls, Appearance & Rendering, Actions)
 - July 03, 2025. Implemented double buffering for phenomenal panning performance: off-screen canvas rendering, intelligent blit operations, proper idle detection with FPS counter
 - July 03, 2025. Implemented complete PWA functionality: service worker for offline caching, install prompts, proper manifest with Tessella branding
 - July 03, 2025. Added performance optimizations: level-of-detail rendering, viewport culling, canvas optimization (identified rendering as bottleneck vs computation)
