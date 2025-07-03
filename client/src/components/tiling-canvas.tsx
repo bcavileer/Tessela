@@ -35,10 +35,32 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
   const lastTilingStateRef = useRef<string>('');
   const actualRenderCount = useRef<number>(0);
   const lastFPSUpdate = useRef<number>(performance.now());
+  
+  // Off-screen canvas for double buffering
+  const offscreenCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const lastPanState = useRef({ panX: 0, panY: 0, zoomLevel: 1 });
 
-  // Simplified state change detection - only check key visual parameters
-  const hasStateChanged = useCallback(() => {
-    const currentStateKey = `${tilingState.currentTiling}-${Math.round(tilingState.zoomLevel * 10)}-${Math.round(tilingState.panX / 5)}-${Math.round(tilingState.panY / 5)}-${tilingState.colorScheme}-${tilingState.showGridLines}-${tilingState.tileSize}-${tilingState.rotation}-${tilingState.renderingMode}`;
+  // Initialize off-screen canvas for double buffering
+  const initOffscreenCanvas = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return null;
+    
+    if (!offscreenCanvasRef.current) {
+      offscreenCanvasRef.current = document.createElement('canvas');
+    }
+    
+    const offscreen = offscreenCanvasRef.current;
+    // Make offscreen canvas larger than viewport for smooth panning
+    const bufferSize = 1.5; // 50% larger on each side
+    offscreen.width = canvas.width * bufferSize;
+    offscreen.height = canvas.height * bufferSize;
+    
+    return offscreen.getContext('2d');
+  }, [canvasRef]);
+
+  // Check if we need to re-render the offscreen buffer (non-pan changes)
+  const needsBufferUpdate = useCallback(() => {
+    const currentStateKey = `${tilingState.currentTiling}-${Math.round(tilingState.zoomLevel * 10)}-${tilingState.colorScheme}-${tilingState.showGridLines}-${tilingState.tileSize}-${tilingState.rotation}-${tilingState.renderingMode}`;
     
     if (currentStateKey !== lastTilingStateRef.current) {
       lastTilingStateRef.current = currentStateKey;
@@ -47,22 +69,25 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
     return false;
   }, [tilingState]);
 
-  // Direct, simple rendering
-  const renderTiling = useCallback(() => {
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext('2d');
-    
-    if (!ctx || !canvas) return;
+  // Render tiles to off-screen buffer (expensive operation, only when needed)
+  const renderToBuffer = useCallback(() => {
+    const offscreenCtx = initOffscreenCanvas();
+    if (!offscreenCtx || !offscreenCanvasRef.current) return;
 
     setIsRenderingActive(true);
-    
     const renderStart = performance.now();
     
-    const renderer = new TilingRenderer(ctx, canvas.width, canvas.height);
+    const offscreen = offscreenCanvasRef.current;
+    const renderer = new TilingRenderer(offscreenCtx, offscreen.width, offscreen.height);
+    
+    // Render with adjusted pan to center the pattern in the larger buffer
+    const bufferOffsetX = (offscreen.width - canvasRef.current!.width) / 2;
+    const bufferOffsetY = (offscreen.height - canvasRef.current!.height) / 2;
+    
     const { tileCount, renderTime } = renderer.renderTiling(tilingState.currentTiling, {
       zoomLevel: tilingState.zoomLevel,
-      panX: tilingState.panX,
-      panY: tilingState.panY,
+      panX: tilingState.panX - bufferOffsetX,
+      panY: tilingState.panY - bufferOffsetY,
       colorScheme: tilingState.colorScheme,
       showGridLines: tilingState.showGridLines,
       tileSize: tilingState.tileSize,
@@ -70,9 +95,9 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
       patternParams: tilingState.patternParams
     });
 
-    // Simple FPS calculation
-    actualRenderCount.current++;
+    // Update canvas state
     const now = performance.now();
+    actualRenderCount.current++;
     
     if (now - lastFPSUpdate.current >= 1000) {
       const fps = actualRenderCount.current;
@@ -80,26 +105,63 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
         ...prev,
         tileCount,
         renderTime,
-        width: canvas.width,
-        height: canvas.height,
-        context: ctx,
+        width: canvasRef.current?.width || 0,
+        height: canvasRef.current?.height || 0,
+        context: canvasRef.current?.getContext('2d') || null,
         fps: fps
       }));
       actualRenderCount.current = 0;
       lastFPSUpdate.current = now;
-    } else {
-      setCanvasState(prev => ({
-        ...prev,
-        tileCount,
-        renderTime,
-        width: canvas.width,
-        height: canvas.height,
-        context: ctx
-      }));
     }
     
+    // Store current pan state
+    lastPanState.current = {
+      panX: tilingState.panX,
+      panY: tilingState.panY,
+      zoomLevel: tilingState.zoomLevel
+    };
+    
     setIsRenderingActive(false);
-  }, [tilingState, canvasRef]);
+  }, [tilingState, canvasRef, initOffscreenCanvas]);
+
+  // Fast blit from buffer to visible canvas (cheap operation, every frame)
+  const blitToScreen = useCallback(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    const offscreen = offscreenCanvasRef.current;
+    
+    if (!ctx || !canvas || !offscreen) return;
+
+    // Calculate the pan offset from when buffer was rendered
+    const panDeltaX = tilingState.panX - lastPanState.current.panX;
+    const panDeltaY = tilingState.panY - lastPanState.current.panY;
+    
+    // Calculate source coordinates in the buffer
+    const bufferOffsetX = (offscreen.width - canvas.width) / 2;
+    const bufferOffsetY = (offscreen.height - canvas.height) / 2;
+    const sourceX = bufferOffsetX - panDeltaX;
+    const sourceY = bufferOffsetY - panDeltaY;
+    
+    // Clear and blit
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(
+      offscreen,
+      sourceX, sourceY, canvas.width, canvas.height,  // source
+      0, 0, canvas.width, canvas.height                // destination
+    );
+  }, [tilingState.panX, tilingState.panY, canvasRef]);
+
+  // Main render function that decides whether to re-render buffer or just blit
+  const renderTiling = useCallback(() => {
+    // Force initial buffer render if no offscreen canvas exists
+    if (!offscreenCanvasRef.current || needsBufferUpdate()) {
+      // Non-pan change detected - re-render the entire buffer
+      renderToBuffer();
+    }
+    
+    // Always blit the current view (fast operation)
+    blitToScreen();
+  }, [needsBufferUpdate, renderToBuffer, blitToScreen]);
 
   // Simple render call
   const triggerRender = useCallback(() => {
