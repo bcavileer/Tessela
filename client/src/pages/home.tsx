@@ -295,37 +295,41 @@ export default function Home() {
         </main>
       </div>
 
-      {/* Canvas Status Bar - Centered at bottom of main content area */}
-      <div className="canvas-status-bar fixed bottom-4 z-50 pointer-events-none" style={{ left: '20rem', right: '0' }}>
-        <div className="flex justify-center px-4">
-          <div className="status-bar-content bg-white/90 backdrop-blur-sm rounded-lg shadow-md border border-gray-200 p-3 max-w-2xl pointer-events-auto">
-            <div className="status-bar-inner flex items-center justify-between text-sm">
-              <div className="status-left-section flex items-center space-x-6">
-              <span className="coordinates-display text-gray-600">
-                <MousePointer className="inline h-3 w-3 mr-1" />
-                Coordinates: <span className="coordinate-values font-mono">x: {mousePos.x}, y: {mousePos.y}</span>
+      {/* Canvas Status Bar - Responsive positioning and layout */}
+      <div className="canvas-status-bar fixed bottom-4 z-50 pointer-events-none lg:left-80 lg:right-0 right-4 lg:justify-center justify-end flex px-4">
+        <div className="status-bar-content bg-white/90 backdrop-blur-sm rounded-lg shadow-md border border-gray-200 p-3 pointer-events-auto">
+          <div className="status-bar-inner flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 lg:gap-6 text-sm">
+            {/* Top row / Left section on larger screens */}
+            <div className="status-primary-section flex flex-wrap items-center gap-4 lg:gap-6">
+              <span className="coordinates-display text-gray-600 flex items-center">
+                <MousePointer className="h-3 w-3 mr-1.5" />
+                <span className="coordinate-values font-mono">x: {mousePos.x}, y: {mousePos.y}</span>
               </span>
-              <span className="scale-display text-gray-600">
-                Scale: <span className="scale-value font-mono">{Math.round(tilingState.zoomLevel * 100)}%</span>
+              <span className="scale-display text-gray-600 flex items-center">
+                <span className="mr-1">Scale:</span>
+                <span className="scale-value font-mono">{Math.round(tilingState.zoomLevel * 100)}%</span>
               </span>
             </div>
-            <div className="status-right-section flex items-center space-x-4">
-              <span className="render-time-display text-gray-600">
-                Render Time: <span className="render-time-value font-mono">{Math.round(canvasState.renderTime)}ms</span>
+            
+            {/* Bottom row / Right section on larger screens */}
+            <div className="status-secondary-section flex flex-wrap items-center gap-4 lg:gap-6">
+              <span className="render-time-display text-gray-600 flex items-center">
+                <span className="mr-1">Render:</span>
+                <span className="render-time-value font-mono">{Math.round(canvasState.renderTime)}ms</span>
               </span>
-              <span className="fps-display text-gray-600">
-                <span className="fps-indicator inline-block w-2 h-2 bg-green-500 rounded-full mr-1"></span>
-                <span className="fps-value">{canvasState.fps} FPS</span>
+              <span className="fps-display text-gray-600 flex items-center">
+                <span className="fps-indicator w-2 h-2 bg-green-500 rounded-full mr-1.5"></span>
+                <span className="fps-value font-mono">{canvasState.fps} FPS</span>
               </span>
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={handleFullscreen}
-                className="fullscreen-btn text-primary hover:text-primary-dark"
+                className="fullscreen-btn text-primary hover:text-primary-dark flex-shrink-0"
+                title="Toggle Fullscreen"
               >
                 <Maximize className="h-4 w-4" />
               </Button>
-              </div>
             </div>
           </div>
         </div>
