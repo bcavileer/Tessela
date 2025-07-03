@@ -1,5 +1,5 @@
 // Service Worker for Tessella PWA
-const CACHE_NAME = 'tessella-v6-optimized';
+const CACHE_NAME = 'tessella-v7-force-refresh';
 const urlsToCache = [
   '/',
   '/src/main.tsx',
