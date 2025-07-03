@@ -7,6 +7,7 @@ import { TilingState, TilingType, CanvasState } from '@/types/tiling';
 import { Button } from '@/components/ui/button';
 import { Grid3X3, HelpCircle, Settings, MousePointer, Maximize, Menu, X } from 'lucide-react';
 import tessellationBg from '@assets/tessela_header-min_1751503903193.png';
+import tessellaLogo from '@assets/android-icon-96x96.png';
 
 const INITIAL_STATE: TilingState = {
   currentTiling: 'hexagonal',
@@ -213,8 +214,12 @@ export default function Home() {
               >
                 {sidebarCollapsed ? <Menu className="h-5 w-5" /> : <X className="h-5 w-5" />}
               </Button>
-              <div className="w-8 h-8 bg-primary-material rounded-lg flex items-center justify-center">
-                <Grid3X3 className="text-white h-5 w-5" />
+              <div className="w-8 h-8 rounded-lg overflow-hidden flex items-center justify-center">
+                <img 
+                  src={tessellaLogo} 
+                  alt="Tessella Logo" 
+                  className="w-8 h-8 object-contain"
+                />
               </div>
               <h1 className="text-xl font-medium text-gray-900">Tessella</h1>
             </div>
