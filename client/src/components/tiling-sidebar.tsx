@@ -170,8 +170,6 @@ export function TilingSidebar({ currentTiling, onTilingSelect }: TilingSidebarPr
 
   return (
     <div className="p-3 border-b border-gray-100">
-      <h2 className="text-base font-medium text-gray-900 mb-3">Tiling Patterns</h2>
-      
       <Accordion type="single" collapsible defaultValue="tiling-patterns" className="w-full">
         <AccordionItem value="tiling-patterns" className="border border-gray-200 rounded-lg">
           <AccordionTrigger className="px-3 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:no-underline">
