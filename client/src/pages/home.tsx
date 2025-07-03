@@ -350,8 +350,12 @@ export default function Home() {
                 <span className="render-time-value font-mono">{Math.round(canvasState.renderTime)}ms</span>
               </span>
               <span className="fps-display text-gray-600 flex items-center">
-                <span className="fps-indicator w-2 h-2 bg-green-500 rounded-full mr-1.5"></span>
-                <span className="fps-value font-mono">{canvasState.fps} FPS</span>
+                <span className={`fps-indicator w-2 h-2 rounded-full mr-1.5 ${
+                  canvasState.fps === 0 ? 'bg-gray-400' : 'bg-green-500'
+                }`}></span>
+                <span className="fps-value font-mono">
+                  {canvasState.fps === 0 ? 'Idle' : `${canvasState.fps} FPS`}
+                </span>
               </span>
               <Button
                 variant="ghost"

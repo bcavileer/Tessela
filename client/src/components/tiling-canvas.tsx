@@ -35,6 +35,8 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
   const lastRenderTime = useRef<number>(0);
   const frameInterval = 1000 / 60; // 60 FPS limit
   const lastTilingStateRef = useRef<string>('');
+  const actualRenderCount = useRef<number>(0);
+  const lastFPSUpdate = useRef<number>(0);
 
   // Check if state has actually changed to avoid unnecessary renders
   const hasStateChanged = useCallback(() => {
@@ -67,6 +69,12 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
     // Skip render if nothing changed
     if (!hasStateChanged()) {
       setIsRenderingActive(false);
+      // Update FPS to 0 when no rendering is happening
+      const now = performance.now();
+      if (now - lastFPSUpdate.current >= 1000) {
+        setCanvasState(prev => ({ ...prev, fps: 0 }));
+        lastFPSUpdate.current = now;
+      }
       return;
     }
 
@@ -99,10 +107,12 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
         patternParams: tilingState.patternParams
       });
 
-      // Calculate actual render FPS
-      frameCount.current++;
-      if (now - lastFrameTime.current >= 1000) {
-        const renderFPS = Math.round((frameCount.current * 1000) / (now - lastFrameTime.current));
+      // Calculate actual render FPS (only count when actually rendering)
+      actualRenderCount.current++;
+      const currentTime = performance.now();
+      
+      if (currentTime - lastFPSUpdate.current >= 1000) {
+        const actualFPS = Math.round((actualRenderCount.current * 1000) / (currentTime - lastFPSUpdate.current));
         setCanvasState(prev => ({
           ...prev,
           tileCount,
@@ -110,10 +120,10 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
           width: canvas.width,
           height: canvas.height,
           context: ctx,
-          fps: renderFPS
+          fps: actualFPS
         }));
-        frameCount.current = 0;
-        lastFrameTime.current = now;
+        actualRenderCount.current = 0;
+        lastFPSUpdate.current = currentTime;
       } else {
         setCanvasState(prev => ({
           ...prev,
