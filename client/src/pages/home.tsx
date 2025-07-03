@@ -68,37 +68,68 @@ export default function Home() {
     }
   };
 
-  const handleExportImage = (format: 'png' | 'jpg' | 'svg' = 'png', quality: number = 1.0) => {
-    const canvas = document.querySelector('canvas');
-    if (!canvas) return;
+  const handleExportImage = (options: { format: 'png' | 'jpg' | 'svg'; quality?: number; width: number; height: number }) => {
+    const { format, quality = 0.9, width, height } = options;
+    const currentCanvas = document.querySelector('canvas');
+    if (!currentCanvas) return;
 
     const currentTilingDef = TILING_DEFINITIONS.find(t => t.id === tilingState.currentTiling);
     const timestamp = new Date().toISOString().slice(0, 19).replace(/:/g, '-');
     const filename = `tessella-${currentTilingDef?.name || tilingState.currentTiling}-${timestamp}`;
 
     if (format === 'svg') {
-      // For SVG export, we'll need to recreate the pattern as SVG
-      exportAsSVG(filename);
+      // For SVG export, create vector version
+      exportAsSVG(filename, width, height);
     } else {
-      // For raster formats
+      // Create a new canvas at the specified dimensions
+      const exportCanvas = document.createElement('canvas');
+      exportCanvas.width = width;
+      exportCanvas.height = height;
+      const exportCtx = exportCanvas.getContext('2d');
+      if (!exportCtx) return;
+
+      // Render the tiling at the export dimensions
+      renderTilingForExport(exportCtx, width, height);
+
+      // Download the image
       const mimeType = format === 'png' ? 'image/png' : 'image/jpeg';
       const link = document.createElement('a');
       link.download = `${filename}.${format}`;
-      link.href = canvas.toDataURL(mimeType, quality);
+      link.href = exportCanvas.toDataURL(mimeType, quality);
       link.click();
     }
   };
 
-  const exportAsSVG = (filename: string) => {
+  const renderTilingForExport = (ctx: CanvasRenderingContext2D, width: number, height: number) => {
+    // Import the TilingRenderer class to render at custom dimensions
+    import('@/lib/tiling-algorithms').then(({ TilingRenderer }) => {
+      const renderer = new TilingRenderer(ctx, width, height);
+      renderer.renderTiling(
+        tilingState.currentTiling,
+        {
+          tileSize: tilingState.tileSize,
+          zoomLevel: tilingState.zoomLevel,
+          panX: tilingState.panX,
+          panY: tilingState.panY,
+          rotation: tilingState.rotation,
+          colorScheme: tilingState.colorScheme,
+          showGridLines: tilingState.showGridLines,
+          patternParams: tilingState.patternParams
+        }
+      );
+    });
+  };
+
+  const exportAsSVG = (filename: string, width: number, height: number) => {
     // Create SVG representation of the current tiling
     const svgNamespace = 'http://www.w3.org/2000/svg';
     const canvas = document.querySelector('canvas');
     if (!canvas) return;
 
     const svg = document.createElementNS(svgNamespace, 'svg');
-    svg.setAttribute('width', canvas.width.toString());
-    svg.setAttribute('height', canvas.height.toString());
-    svg.setAttribute('viewBox', `0 0 ${canvas.width} ${canvas.height}`);
+    svg.setAttribute('width', width.toString());
+    svg.setAttribute('height', height.toString());
+    svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
     svg.setAttribute('xmlns', svgNamespace);
 
     // Add a white background
@@ -108,13 +139,21 @@ export default function Home() {
     background.setAttribute('fill', 'white');
     svg.appendChild(background);
 
-    // For now, we'll convert the canvas to a data URL and embed it
-    // In a more advanced implementation, we could recreate the geometry as SVG paths
-    const image = document.createElementNS(svgNamespace, 'image');
-    image.setAttribute('width', canvas.width.toString());
-    image.setAttribute('height', canvas.height.toString());
-    image.setAttribute('href', canvas.toDataURL('image/png'));
-    svg.appendChild(image);
+    // Create a temporary canvas for the SVG export
+    const tempCanvas = document.createElement('canvas');
+    tempCanvas.width = width;
+    tempCanvas.height = height;
+    const tempCtx = tempCanvas.getContext('2d');
+    if (tempCtx) {
+      renderTilingForExport(tempCtx, width, height);
+      
+      // Embed the rendered canvas as an image in the SVG
+      const image = document.createElementNS(svgNamespace, 'image');
+      image.setAttribute('width', width.toString());
+      image.setAttribute('height', height.toString());
+      image.setAttribute('href', tempCanvas.toDataURL('image/png'));
+      svg.appendChild(image);
+    }
 
     // Convert SVG to string and download
     const svgString = new XMLSerializer().serializeToString(svg);

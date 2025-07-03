@@ -1,23 +1,65 @@
 import { useState } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Slider } from '@/components/ui/slider';
-import { Download, Image, FileImage, Code } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Download, Image, FileImage, Code, Monitor } from 'lucide-react';
+
+interface ExportOptions {
+  format: 'png' | 'jpg' | 'svg';
+  quality?: number;
+  width: number;
+  height: number;
+}
 
 interface ExportDialogProps {
-  onExport: (format: 'png' | 'jpg' | 'svg', quality?: number) => void;
+  onExport: (options: ExportOptions) => void;
   children: React.ReactNode;
 }
+
+// Common export size presets
+const SIZE_PRESETS = [
+  { name: 'Current Canvas', value: 'current', width: 0, height: 0 },
+  { name: '720p (HD)', value: '720p', width: 1280, height: 720 },
+  { name: '1080p (Full HD)', value: '1080p', width: 1920, height: 1080 },
+  { name: '1440p (2K)', value: '1440p', width: 2560, height: 1440 },
+  { name: '4K (Ultra HD)', value: '4k', width: 3840, height: 2160 },
+  { name: 'Square 1080x1080', value: 'square', width: 1080, height: 1080 },
+  { name: 'Custom Size', value: 'custom', width: 1920, height: 1080 }
+];
 
 export function ExportDialog({ onExport, children }: ExportDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [format, setFormat] = useState<'png' | 'jpg' | 'svg'>('png');
   const [quality, setQuality] = useState([0.9]);
+  const [sizePreset, setSizePreset] = useState('current');
+  const [customWidth, setCustomWidth] = useState(1920);
+  const [customHeight, setCustomHeight] = useState(1080);
 
   const handleExport = () => {
-    onExport(format, quality[0]);
+    const currentCanvas = document.querySelector('canvas');
+    let width = customWidth;
+    let height = customHeight;
+
+    if (sizePreset === 'current' && currentCanvas) {
+      width = currentCanvas.width;
+      height = currentCanvas.height;
+    } else if (sizePreset !== 'custom') {
+      const preset = SIZE_PRESETS.find(p => p.value === sizePreset);
+      if (preset) {
+        width = preset.width;
+        height = preset.height;
+      }
+    }
+
+    onExport({
+      format,
+      quality: quality[0],
+      width,
+      height
+    });
     setIsOpen(false);
   };
 
@@ -50,6 +92,9 @@ export function ExportDialog({ onExport, children }: ExportDialogProps) {
             <Download className="h-5 w-5" />
             <span>Export Pattern</span>
           </DialogTitle>
+          <DialogDescription>
+            Choose export format, quality, and size for your tiling pattern.
+          </DialogDescription>
         </DialogHeader>
         
         <div className="export-dialog-content space-y-6 py-4">
@@ -93,6 +138,59 @@ export function ExportDialog({ onExport, children }: ExportDialogProps) {
             <p className="export-format-description text-xs text-gray-600">
               {getFormatDescription(format)}
             </p>
+          </div>
+
+          {/* Size Selection */}
+          <div className="export-size-section space-y-3">
+            <Label className="export-size-label text-sm font-medium">Export Size</Label>
+            <Select value={sizePreset} onValueChange={setSizePreset}>
+              <SelectTrigger className="export-size-trigger">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="export-size-options">
+                {SIZE_PRESETS.map((preset) => (
+                  <SelectItem key={preset.value} value={preset.value} className={`export-option-${preset.value}`}>
+                    <div className="flex items-center space-x-2">
+                      <Monitor className="h-4 w-4" />
+                      <div className="flex flex-col">
+                        <span className="font-medium">{preset.name}</span>
+                        {preset.value !== 'current' && (
+                          <span className="text-xs text-gray-500">{preset.width} × {preset.height}</span>
+                        )}
+                      </div>
+                    </div>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            
+            {/* Custom Size Inputs */}
+            {sizePreset === 'custom' && (
+              <div className="export-custom-size flex space-x-2">
+                <div className="flex-1">
+                  <Label className="text-xs text-gray-600">Width</Label>
+                  <Input
+                    type="number"
+                    value={customWidth}
+                    onChange={(e) => setCustomWidth(parseInt(e.target.value) || 1920)}
+                    className="export-width-input"
+                    min="100"
+                    max="7680"
+                  />
+                </div>
+                <div className="flex-1">
+                  <Label className="text-xs text-gray-600">Height</Label>
+                  <Input
+                    type="number"
+                    value={customHeight}
+                    onChange={(e) => setCustomHeight(parseInt(e.target.value) || 1080)}
+                    className="export-height-input"
+                    min="100"
+                    max="4320"
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Quality Slider (only for raster formats) */}

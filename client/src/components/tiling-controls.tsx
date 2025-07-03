@@ -7,10 +7,17 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { ExportDialog } from '@/components/export-dialog';
 import { RefreshCw, Download, RotateCcw, Minus, Plus } from 'lucide-react';
 
+interface ExportOptions {
+  format: 'png' | 'jpg' | 'svg';
+  quality?: number;
+  width: number;
+  height: number;
+}
+
 interface TilingControlsProps {
   tilingState: TilingState;
   onStateChange: (updates: Partial<TilingState>) => void;
-  onExportImage: (format: 'png' | 'jpg' | 'svg', quality?: number) => void;
+  onExportImage: (options: ExportOptions) => void;
   onResetView: () => void;
   onRegenerate: () => void;
 }
