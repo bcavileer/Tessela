@@ -6,7 +6,7 @@ import { PatternControls } from '@/components/pattern-controls';
 import { TilingState, TilingType } from '@/types/tiling';
 import { Button } from '@/components/ui/button';
 import { Grid3X3, HelpCircle, Settings } from 'lucide-react';
-import tessellationBg from '@assets/Gemini_Generated_Image_oe2qqyoe2qqyoe2q_1751502459458.png';
+import tessellationBg from '@assets/tessela_header_1751503669514.png';
 
 const INITIAL_STATE: TilingState = {
   currentTiling: 'hexagonal',
