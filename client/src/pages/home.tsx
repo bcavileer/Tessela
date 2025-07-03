@@ -296,10 +296,11 @@ export default function Home() {
       </div>
 
       {/* Canvas Status Bar - Centered at bottom of main content area */}
-      <div className="canvas-status-bar fixed bottom-4 left-80 right-4 z-50 flex justify-center">
-        <div className="status-bar-content bg-white/90 backdrop-blur-sm rounded-lg shadow-md border border-gray-200 p-3 max-w-2xl w-full">
-          <div className="status-bar-inner flex items-center justify-between text-sm">
-            <div className="status-left-section flex items-center space-x-6">
+      <div className="canvas-status-bar fixed bottom-4 z-50 pointer-events-none" style={{ left: '20rem', right: '0' }}>
+        <div className="flex justify-center px-4">
+          <div className="status-bar-content bg-white/90 backdrop-blur-sm rounded-lg shadow-md border border-gray-200 p-3 max-w-2xl pointer-events-auto">
+            <div className="status-bar-inner flex items-center justify-between text-sm">
+              <div className="status-left-section flex items-center space-x-6">
               <span className="coordinates-display text-gray-600">
                 <MousePointer className="inline h-3 w-3 mr-1" />
                 Coordinates: <span className="coordinate-values font-mono">x: {mousePos.x}, y: {mousePos.y}</span>
@@ -324,6 +325,7 @@ export default function Home() {
               >
                 <Maximize className="h-4 w-4" />
               </Button>
+              </div>
             </div>
           </div>
         </div>
