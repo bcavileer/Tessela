@@ -124,15 +124,43 @@ export class TilingRenderer {
 
   private generateTriangularTiling(tileSize: number, patternParams?: PatternParameters): Tile[] {
     const tiles: Tile[] = [];
-    const triangleHeight = (tileSize * Math.sqrt(3)) / 2;
+    const triangleType = patternParams?.triangleType || 'equilateral';
     const expandedWidth = this.width * 2;
     const expandedHeight = this.height * 2;
     
-    // For triangular tiling, we need proper spacing:
-    // - Horizontal spacing is half the triangle base (tileSize/2)
-    // - Vertical spacing is the triangle height
-    const horizontalSpacing = tileSize / 2;
-    const verticalSpacing = triangleHeight;
+    // Calculate triangle geometry based on type
+    let triangleHeight: number;
+    let baseWidth: number;
+    let horizontalSpacing: number;
+    let verticalSpacing: number;
+    
+    switch (triangleType) {
+      case 'equilateral':
+        triangleHeight = (tileSize * Math.sqrt(3)) / 2;
+        baseWidth = tileSize;
+        horizontalSpacing = tileSize / 2;
+        verticalSpacing = triangleHeight;
+        break;
+      case 'isosceles':
+        // Make isosceles triangles taller and narrower
+        triangleHeight = tileSize * 1.2;
+        baseWidth = tileSize * 0.8;
+        horizontalSpacing = baseWidth / 2;
+        verticalSpacing = triangleHeight;
+        break;
+      case 'scalene':
+        // Scalene triangles have unequal sides
+        triangleHeight = tileSize * 0.9;
+        baseWidth = tileSize * 1.1;
+        horizontalSpacing = baseWidth / 2;
+        verticalSpacing = triangleHeight;
+        break;
+      default:
+        triangleHeight = (tileSize * Math.sqrt(3)) / 2;
+        baseWidth = tileSize;
+        horizontalSpacing = tileSize / 2;
+        verticalSpacing = triangleHeight;
+    }
     
     for (let row = 0; row < expandedHeight / verticalSpacing + 10; row++) {
       for (let col = 0; col < expandedWidth / horizontalSpacing + 10; col++) {
@@ -142,26 +170,50 @@ export class TilingRenderer {
         // Determine triangle orientation based on position
         const isUpward = (row + col) % 2 === 0;
         
-        if (isUpward) {
-          // Upward pointing triangle
-          tiles.push({
-            vertices: [
-              { x, y: y + triangleHeight },                    // Bottom left
-              { x: x + tileSize, y: y + triangleHeight },      // Bottom right
-              { x: x + tileSize / 2, y }                       // Top center
-            ],
-            center: { x: x + tileSize / 2, y: y + triangleHeight / 3 }
-          });
+        if (triangleType === 'scalene') {
+          // For scalene, create asymmetric triangles
+          const offset = isUpward ? baseWidth * 0.15 : -baseWidth * 0.15;
+          
+          if (isUpward) {
+            tiles.push({
+              vertices: [
+                { x, y: y + triangleHeight },
+                { x: x + baseWidth, y: y + triangleHeight },
+                { x: x + baseWidth / 2 + offset, y }
+              ],
+              center: { x: x + baseWidth / 2, y: y + triangleHeight / 3 }
+            });
+          } else {
+            tiles.push({
+              vertices: [
+                { x, y },
+                { x: x + baseWidth, y },
+                { x: x + baseWidth / 2 + offset, y: y + triangleHeight }
+              ],
+              center: { x: x + baseWidth / 2, y: y + (2 * triangleHeight) / 3 }
+            });
+          }
         } else {
-          // Downward pointing triangle
-          tiles.push({
-            vertices: [
-              { x, y },                                        // Top left
-              { x: x + tileSize, y },                          // Top right
-              { x: x + tileSize / 2, y: y + triangleHeight }   // Bottom center
-            ],
-            center: { x: x + tileSize / 2, y: y + (2 * triangleHeight) / 3 }
-          });
+          // Equilateral and isosceles (symmetric)
+          if (isUpward) {
+            tiles.push({
+              vertices: [
+                { x, y: y + triangleHeight },
+                { x: x + baseWidth, y: y + triangleHeight },
+                { x: x + baseWidth / 2, y }
+              ],
+              center: { x: x + baseWidth / 2, y: y + triangleHeight / 3 }
+            });
+          } else {
+            tiles.push({
+              vertices: [
+                { x, y },
+                { x: x + baseWidth, y },
+                { x: x + baseWidth / 2, y: y + triangleHeight }
+              ],
+              center: { x: x + baseWidth / 2, y: y + (2 * triangleHeight) / 3 }
+            });
+          }
         }
       }
     }
