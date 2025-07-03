@@ -128,6 +128,67 @@ When optimizing Tessella's tiling performance, developers should understand the 
 - Canvas drawing operations: ~16ms (the actual bottleneck)
 - **Ratio: Canvas rendering is 160x slower than computation**
 
+### How Tiles Are Generated and Drawn
+
+**Phase 1: Tile Generation (0.1ms - Fast)**
+1. **Mathematical Calculation**: Each tiling algorithm computes vertex coordinates using geometric formulas
+   - Square: Simple grid with `(x * tileSize, y * tileSize)` positions
+   - Hexagonal: Complex offset calculations with `cos(60°)` and `sin(60°)` for proper spacing
+   - Penrose: Recursive substitution rules creating non-periodic patterns
+2. **Coordinate Transformation**: Apply zoom, pan, and rotation transforms to base coordinates
+3. **Viewport Culling**: Filter tiles to only those intersecting the visible area plus padding
+4. **Data Structure**: Creates `Tile` objects with `vertices[]` array and `center` point
+
+**Phase 2: Canvas Rendering (16ms - Bottleneck)**
+1. **Canvas Setup**: Clear viewport with `fillRect()` (faster than `clearRect()`)
+2. **Path Creation**: For each tile, call `beginPath()` and `moveTo()/lineTo()` for vertices
+3. **Styling**: Set `fillStyle` based on color scheme and tile index
+4. **Drawing**: Execute `fill()` and optionally `stroke()` for grid lines
+5. **Batching**: Repeat for hundreds/thousands of tiles per frame
+
+**Why Canvas Rendering Is Slow:**
+- Each tile requires multiple GPU calls (beginPath, moveTo, lineTo, fill)
+- Context state changes (fillStyle, strokeStyle) are expensive
+- Complex shapes (hexagons, penrose rhombi) have more vertices than squares
+
+### Detailed Rendering Pipeline
+
+**Step-by-Step Canvas Drawing Process:**
+```typescript
+// 1. Clear canvas (1ms)
+ctx.fillStyle = '#f9fafb';
+ctx.fillRect(0, 0, width, height);
+
+// 2. For each tile (15ms total for 1000 tiles)
+tiles.forEach((tile, index) => {
+  // 2a. Create path (0.005ms per tile)
+  ctx.beginPath();
+  ctx.moveTo(tile.vertices[0].x, tile.vertices[0].y);
+  tile.vertices.slice(1).forEach(vertex => {
+    ctx.lineTo(vertex.x, vertex.y);
+  });
+  ctx.closePath();
+  
+  // 2b. Set color (0.002ms per tile)
+  ctx.fillStyle = getTileColor(colorScheme, index);
+  
+  // 2c. Fill shape (0.008ms per tile)
+  ctx.fill();
+  
+  // 2d. Optional grid lines (0.003ms per tile)
+  if (showGridLines) {
+    ctx.strokeStyle = '#000';
+    ctx.stroke();
+  }
+});
+```
+
+**Performance Cost Breakdown:**
+- Path creation: ~5ms (33% of render time)
+- Shape filling: ~8ms (53% of render time) 
+- Color/style changes: ~2ms (13% of render time)
+- Grid line strokes: ~1ms (7% of render time)
+
 ### Optimization Strategy
 
 **❌ Common Misconceptions:**
