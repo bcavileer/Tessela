@@ -4,12 +4,13 @@ import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
+import { ExportDialog } from '@/components/export-dialog';
 import { RefreshCw, Download, RotateCcw, Minus, Plus } from 'lucide-react';
 
 interface TilingControlsProps {
   tilingState: TilingState;
   onStateChange: (updates: Partial<TilingState>) => void;
-  onExportImage: () => void;
+  onExportImage: (format: 'png' | 'jpg' | 'svg', quality?: number) => void;
   onResetView: () => void;
   onRegenerate: () => void;
 }
@@ -192,14 +193,15 @@ export function TilingControls({
           Regenerate
         </Button>
         
-        <Button
-          onClick={onExportImage}
-          variant="outline"
-          className="w-full border-primary-material text-primary-material hover:bg-blue-50"
-        >
-          <Download className="h-4 w-4 mr-2" />
-          Export Image
-        </Button>
+        <ExportDialog onExport={onExportImage}>
+          <Button
+            variant="outline"
+            className="w-full border-primary-material text-primary-material hover:bg-blue-50"
+          >
+            <Download className="h-4 w-4 mr-2" />
+            Export Image
+          </Button>
+        </ExportDialog>
 
         <Button
           onClick={onResetView}
