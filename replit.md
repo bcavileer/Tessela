@@ -91,6 +91,8 @@ This is a full-stack TypeScript web application that allows users to create and 
 
 ```
 Changelog:
+- July 03, 2025. Rebranded site to "Tessella" with updated titles and SEO meta tags
+- July 03, 2025. Added tessellation pattern background texture to header with backdrop blur overlay
 - July 03, 2025. Added 6 new color schemes (Ocean, Sunset, Forest, Neon, Earth, Gradient) and pattern-specific controls for mathematical accuracy
 - July 03, 2025. Fixed hexagonal tiling geometry for both pointy-top and flat-top orientations
 - July 03, 2025. Fixed triangular tiling spacing to eliminate gaps
