@@ -30,14 +30,16 @@ This is a full-stack TypeScript web application that allows users to create and 
 - **Performance**: Optimized rendering with requestAnimationFrame
 
 ### Performance Architecture
-- **Primary Bottleneck**: Canvas rendering (16ms) vs tile computation (0.1ms)
-- **Smart Rendering**: Only renders when state actually changes, eliminating unnecessary updates
-- **60 FPS Limiting**: Enforces maximum frame rate to prevent excessive GPU/CPU usage
+- **Double Buffering**: Off-screen canvas rendering with intelligent blit operations for buttery-smooth panning
+- **Buffer Management**: 2.5x viewport buffer size provides extensive pan range before expensive re-renders
+- **Smart Rendering**: Separates expensive tile computation from fast pixel copying operations
+- **Idle Detection**: Automatic FPS counter reset to 0 after 500ms of inactivity with visual indicator
+- **60 FPS Limiting**: Throttled rendering prevents excessive GPU/CPU usage while maintaining smoothness
 - **Level-of-Detail (LOD)**: Increases tile size when zoomed out to reduce draw calls
 - **Viewport Culling**: Only generates tiles within visible area plus padding
-- **Canvas Optimization**: Batched operations and efficient clearing
+- **Canvas Optimization**: Batched operations, integer coordinate alignment, and efficient clearing
 - **GPU Acceleration**: WebGL option for 10-30x performance improvement
-- **Idle Detection**: Stops rendering when canvas is static, conserving resources
+- **Performance Notes**: Optimal performance in standalone browsers; Replit iframe environment has constraints
 
 ## Key Components
 
@@ -101,6 +103,7 @@ This is a full-stack TypeScript web application that allows users to create and 
 
 ```
 Changelog:
+- July 03, 2025. Implemented double buffering for phenomenal panning performance: off-screen canvas rendering, intelligent blit operations, proper idle detection with FPS counter
 - July 03, 2025. Implemented complete PWA functionality: service worker for offline caching, install prompts, proper manifest with Tessella branding
 - July 03, 2025. Added performance optimizations: level-of-detail rendering, viewport culling, canvas optimization (identified rendering as bottleneck vs computation)
 - July 03, 2025. Integrated new Tessella logo: colorful hexagonal design, comprehensive favicon support, updated branding throughout app
