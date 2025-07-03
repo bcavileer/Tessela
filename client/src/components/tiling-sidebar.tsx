@@ -169,9 +169,9 @@ export function TilingSidebar({ currentTiling, onTilingSelect }: TilingSidebarPr
   };
 
   return (
-    <div className="p-4 border-b border-gray-100">
-      {/* Updated: Compact collapsible sidebar - July 3, 2025 */}
-      <h2 className="text-lg font-medium text-gray-900 mb-3">Tiling Patterns</h2>
+    <div className="p-3 border-b border-gray-100">
+      {/* Testing sidebar update - July 3, 2025 */}
+      <h2 className="text-lg font-medium text-red-600 mb-3">🔧 TESTING SIDEBAR UPDATE</h2>
       
       <Accordion type="multiple" defaultValue={["regular", "semi-regular", "non-periodic"]} className="w-full space-y-1">
         {/* Regular Tilings Section */}
