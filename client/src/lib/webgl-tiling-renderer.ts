@@ -24,14 +24,23 @@ export class WebGLTilingRenderer {
     varying vec3 v_color;
     
     void main() {
-      // Apply transformations
+      // Apply transformations in correct order for centered rotation
+      vec2 center = u_resolution * 0.5;
+      
+      // Translate to center
+      vec2 centeredPosition = a_position - center;
+      
+      // Apply rotation around center
       vec2 rotatedPosition = vec2(
-        a_position.x * cos(u_rotation) - a_position.y * sin(u_rotation),
-        a_position.x * sin(u_rotation) + a_position.y * cos(u_rotation)
+        centeredPosition.x * cos(u_rotation) - centeredPosition.y * sin(u_rotation),
+        centeredPosition.x * sin(u_rotation) + centeredPosition.y * cos(u_rotation)
       );
       
+      // Apply zoom
       vec2 scaledPosition = rotatedPosition * u_zoom;
-      vec2 translatedPosition = scaledPosition + u_translation;
+      
+      // Apply translation from center
+      vec2 translatedPosition = scaledPosition + u_translation + center;
       
       // Convert to clip space
       vec2 clipSpace = ((translatedPosition / u_resolution) * 2.0) - 1.0;

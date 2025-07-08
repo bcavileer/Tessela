@@ -35,10 +35,11 @@ export class TilingRenderer {
     this.ctx.fillRect(0, 0, this.width, this.height);
     this.ctx.save();
     
-    // Apply transformations
-    this.ctx.translate(options.panX, options.panY);
-    this.ctx.scale(options.zoomLevel, options.zoomLevel);
-    this.ctx.rotate((options.rotation * Math.PI) / 180);
+    // Apply transformations in correct order for centered rotation
+    this.ctx.translate(this.width / 2, this.height / 2); // Move to center
+    this.ctx.rotate((options.rotation * Math.PI) / 180); // Rotate around center
+    this.ctx.scale(options.zoomLevel, options.zoomLevel); // Apply zoom
+    this.ctx.translate(options.panX - this.width / 2, options.panY - this.height / 2); // Apply pan offset from center
 
     let tiles: Tile[] = [];
 

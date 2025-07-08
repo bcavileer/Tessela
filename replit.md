@@ -103,6 +103,7 @@ This is a full-stack TypeScript web application that allows users to create and 
 
 ```
 Changelog:
+- July 08, 2025. Fixed rotation centering: corrected Canvas 2D and WebGL transformation order so rotation happens around canvas center, not origin
 - July 03, 2025. Code optimization and cleanup: replaced switch statement with object mapping for icons, added proper group hover support, fixed service worker caching issues
 - July 03, 2025. Created compact collapsible sidebar: reduced tiling pattern spacing, added accordion sections for all controls (Tiling Patterns, Pattern Properties, View Controls, Appearance & Rendering, Actions)
 - July 03, 2025. Implemented double buffering for phenomenal panning performance: off-screen canvas rendering, intelligent blit operations, proper idle detection with FPS counter

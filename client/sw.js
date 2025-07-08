@@ -1,5 +1,5 @@
 // Service Worker for Tessella PWA
-const CACHE_NAME = 'tessella-v7-force-refresh';
+const CACHE_NAME = 'tessella-v8-rotation-fix';
 const urlsToCache = [
   '/',
   '/src/main.tsx',
