@@ -98,6 +98,10 @@ async function canvasFitsContainer(page) {
   });
 }
 
+async function pageFitsViewport(page) {
+  return page.evaluate(() => document.documentElement.scrollHeight === document.documentElement.clientHeight);
+}
+
 async function compareSvgToCanvas(page, text) {
   return page.evaluate(async (svgText) => {
     const source = new Image();
@@ -156,10 +160,17 @@ async function main() {
     await page.waitForTimeout(1500);
 
     console.log('Sidebar and fullscreen:');
+    check(await pageFitsViewport(page), 'page does not scroll vertically');
+    check(await page.locator('aside').evaluate((sidebar) => {
+      sidebar.scrollTop = sidebar.scrollHeight;
+      return sidebar.scrollHeight > sidebar.clientHeight && sidebar.scrollTop > 0;
+    }), 'long sidebar scrolls independently');
+    await page.locator('aside').evaluate((sidebar) => { sidebar.scrollTop = 0; });
     await page.getByTitle('Hide Sidebar').click();
     await page.waitForTimeout(600);
     check(await page.locator('aside').evaluate((sidebar) => sidebar.inert), 'hidden sidebar controls are not keyboard-focusable');
     check(await canvasFitsContainer(page), 'canvas fills the expanded area when the sidebar is hidden');
+    check(await pageFitsViewport(page), 'page remains within viewport with sidebar hidden');
     check((await canvasStats(page)).coloredFraction > 0.5, 'expanded canvas is rendered');
     await page.screenshot({ path: path.join(OUT, 'sidebar-collapsed.png') });
     await page.getByTitle('Show Sidebar').click();
@@ -525,6 +536,7 @@ async function main() {
     await mobile.goto(BASE_URL, { waitUntil: 'networkidle' });
     await mobile.waitForTimeout(800);
     check(await canvasFitsContainer(mobile), 'high-DPI canvas backing size matches the initial viewport');
+    check(await pageFitsViewport(mobile), 'mobile page does not scroll vertically');
     check(await mobile.getByRole('button', { name: 'Randomize Pattern & Colors' }).evaluate(
       (button) => button.scrollWidth <= button.clientWidth
     ), 'randomize button text fits the mobile sidebar');
@@ -545,6 +557,7 @@ async function main() {
     await mobile.setViewportSize({ width: 430, height: 800 });
     await mobile.waitForTimeout(600);
     check(await canvasFitsContainer(mobile), 'canvas responds to a mobile viewport resize');
+    check(await pageFitsViewport(mobile), 'resized mobile page does not scroll vertically');
     check((await canvasStats(mobile)).coloredFraction > 0.5, 'resized mobile canvas is rendered');
     await mobile.close();
 

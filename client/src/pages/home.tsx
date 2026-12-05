@@ -230,7 +230,7 @@ export default function Home() {
   const currentTilingDef = getTiling(tilingState.currentTiling);
 
   return (
-    <div className="tessella-app min-h-screen bg-gray-50 flex flex-col">
+    <div className="tessella-app h-screen h-[100dvh] bg-gray-50 flex flex-col">
       {/* Header */}
       <header 
         className="tessella-header shadow-sm border-b border-gray-200 z-50 relative overflow-hidden flex-shrink-0"
@@ -269,7 +269,7 @@ export default function Home() {
         </div>
       </header>
 
-      <div className="tessella-layout flex flex-1">
+      <div className="tessella-layout flex flex-1 min-h-0">
         {/* Sidebar */}
         <aside 
           ref={sidebarRef}
@@ -279,7 +279,7 @@ export default function Home() {
               ? '-ml-64 sm:-ml-72 lg:-ml-80 w-64 sm:w-72 lg:w-80' 
               : 'ml-0 w-64 sm:w-72 lg:w-80'
           }`} 
-          style={{ height: 'calc(100vh - 4rem)', minWidth: sidebarCollapsed ? '0' : '16rem' }}
+          style={{ minWidth: sidebarCollapsed ? '0' : '16rem' }}
         >
           <div className="tessella-tiling-selector">
             <TilingSidebar
@@ -308,7 +308,7 @@ export default function Home() {
         </aside>
 
         {/* Main Content */}
-        <main className="tessella-main flex-1 flex flex-col min-w-0" style={{ height: 'calc(100vh - 4rem)' }}>
+        <main className="tessella-main flex-1 flex flex-col min-w-0 min-h-0">
           {/* Toolbar */}
           <div className="tessella-toolbar bg-white border-b border-gray-200 p-4 flex flex-wrap gap-2 items-center justify-between">
             <div className="tessella-tiling-info flex items-center space-x-4">
