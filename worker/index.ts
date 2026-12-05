@@ -142,11 +142,11 @@ export default {
       } else {
         await initialize();
         if (format === 'png') {
-          body = rasterize(svg, true);
+          body = rasterize(svg, true) as BodyInit;
           contentType = 'image/png';
         } else {
           const pixels = rasterize(svg, false);
-          body = encodeJpeg({ data: pixels, width, height }, 90).data;
+          body = encodeJpeg({ data: pixels, width, height }, 90).data as BodyInit;
           contentType = 'image/jpeg';
         }
       }
