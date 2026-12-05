@@ -58,6 +58,9 @@ Parameters are `tiling`, `zoom` (0.1–5), `panX` and `panY` (world coordinates,
 
 ## Development
 
+Use Node.js 24 (the version used by CI). The tooling also supports Node.js
+22.12+ within the Node 22 release line and Node.js 26 or newer.
+
 ```bash
 npm install
 npm run dev        # dev server on :5000
