@@ -81,10 +81,10 @@ async function selectPattern(page, name) {
 
 async function main() {
   console.log('Starting dev server...');
-  const server = spawn('npx', ['tsx', 'server/index.ts'], {
+  const server = spawn('npx', ['vite', '--port', String(PORT), '--strictPort'], {
     cwd: path.join(__dirname, '..'),
-    env: { ...process.env, NODE_ENV: 'development' },
     stdio: 'ignore',
+    detached: true, // own process group so we can kill the whole tree
   });
 
   try {
@@ -158,7 +158,12 @@ async function main() {
 
     await browser.close();
   } finally {
-    server.kill();
+    // Kill the entire process group (npx spawns vite as a child).
+    try {
+      process.kill(-server.pid, 'SIGTERM');
+    } catch {
+      server.kill();
+    }
   }
 
   console.log(failures === 0 ? '\nAll visual checks passed.' : `\n${failures} check(s) FAILED`);
