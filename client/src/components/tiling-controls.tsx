@@ -112,23 +112,6 @@ export function TilingControls({
                 </div>
               </div>
 
-              {/* Tile Size Control */}
-              <div>
-                <Label className="block text-sm font-medium text-gray-900 mb-2">Tile Size</Label>
-                <Slider
-                  value={[tilingState.tileSize]}
-                  onValueChange={handleTileSizeChange}
-                  min={10}
-                  max={100}
-                  step={5}
-                  className="w-full"
-                  aria-label="Tile Size"
-                />
-                <div className="text-xs text-gray-500 mt-1">
-                  Size: {tilingState.tileSize}px
-                </div>
-              </div>
-
               {/* Rotation Control */}
               <div>
                 <Label className="block text-sm font-medium text-gray-900 mb-2">Rotation</Label>
@@ -214,6 +197,30 @@ export function TilingControls({
                 </div>
               </div>
             </div>
+          </AccordionContent>
+        </AccordionItem>
+
+        <AccordionItem value="advanced-geometry" className="border border-gray-200 rounded-lg">
+          <AccordionTrigger className="px-3 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:no-underline">
+            Advanced Geometry
+          </AccordionTrigger>
+          <AccordionContent className="px-3 pb-3">
+            <Label className="block text-sm font-medium text-gray-900 mb-2">Tile Size</Label>
+            <Slider
+              value={[tilingState.tileSize]}
+              onValueChange={handleTileSizeChange}
+              min={10}
+              max={100}
+              step={5}
+              className="w-full"
+              aria-label="Tile Size"
+            />
+            <div className="text-xs text-gray-500 mt-1">
+              Size: {tilingState.tileSize} world units
+            </div>
+            <p className="text-xs text-gray-500 mt-1">
+              Changes the generated pattern's scale. Use Zoom to explore without changing its geometry.
+            </p>
           </AccordionContent>
         </AccordionItem>
 

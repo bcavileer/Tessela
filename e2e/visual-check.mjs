@@ -254,6 +254,13 @@ async function main() {
     await zoom.focus();
     await page.keyboard.press('ArrowRight');
     check(Number(await zoom.getAttribute('aria-valuenow')) > 1, 'zoom slider works with the keyboard');
+    const advancedGeometry = page.getByRole('button', { name: 'Advanced Geometry' });
+    check(await advancedGeometry.getAttribute('aria-expanded') === 'false', 'advanced geometry is collapsed by default');
+    check(!(await page.getByRole('slider', { name: 'Tile Size' }).isVisible()), 'tile size is hidden until advanced geometry is opened');
+    await advancedGeometry.click();
+    check(await page.getByText("Changes the generated pattern's scale. Use Zoom to explore without changing its geometry.").isVisible(),
+      'advanced geometry explains tile size and zoom');
+    const zoomBeforeTileSize = await zoom.getAttribute('aria-valuenow');
     for (const name of ['Tile Size', 'Rotation', 'Tile Spacing']) {
       const slider = page.getByRole('slider', { name });
       const before = Number(await slider.getAttribute('aria-valuenow'));
@@ -261,6 +268,8 @@ async function main() {
       await page.keyboard.press('ArrowRight');
       check(Number(await slider.getAttribute('aria-valuenow')) > before, `${name} slider works with the keyboard`);
     }
+    const tileSize = await page.getByRole('slider', { name: 'Tile Size' }).getAttribute('aria-valuenow');
+    check(await zoom.getAttribute('aria-valuenow') === zoomBeforeTileSize, 'changing tile size does not change zoom');
     const grid = page.getByRole('checkbox', { name: 'Show Grid Lines' });
     await grid.uncheck();
     check(!(await grid.isChecked()), 'grid lines can be turned off');
@@ -303,6 +312,8 @@ async function main() {
       const p = new URLSearchParams(location.search);
       return p.get('zoom') === '1' && p.get('panX') === '0' && p.get('panY') === '0' && p.get('rotation') === '0';
     }), 'Reset View restores the view');
+    check(await page.getByRole('slider', { name: 'Tile Size' }).getAttribute('aria-valuenow') === tileSize,
+      'Reset View preserves tile size');
     await page.getByRole('button', { name: 'Export Image' }).click();
     check(await page.getByRole('slider', { name: 'Quality' }).isVisible(), 'export quality has an accessible name');
     await page.getByRole('combobox', { name: 'Export Size' }).click();

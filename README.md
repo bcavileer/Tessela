@@ -31,6 +31,7 @@ Highlights:
 ## Features
 
 - Smooth pan / zoom / rotate with double-buffered rendering
+- Zoom navigates the view; **Advanced Geometry → Tile Size** changes the generated pattern's scale.
 - Pattern-specific controls (Penrose variant & detail, hexagon orientation,
   triangle shape, snub chirality, truncation level)
 - An About panel for each tiling, with explanations and further reading
