@@ -1,0 +1,130 @@
+import { CustomPalette, MotionSettings, Point, Tile } from '@/types/tiling';
+
+export const DEFAULT_PALETTE: CustomPalette = {
+  version: 1,
+  colors: ['#ff6b35', '#ffd23f', '#00a8cc', '#8000ff'],
+  style: 'swatches',
+  mapping: 'tile',
+  angle: 0,
+  scale: 8,
+};
+
+export const DEFAULT_MOTION: MotionSettings = {
+  version: 1,
+  rotate: false,
+  colors: 'off',
+  speed: 1,
+  phase: 0,
+};
+
+export function nextAnimationFrameDeadline(time: number, deadline: number, interval: number): number | null {
+  // Display timestamps can land just short of an ideal fractional-frame deadline.
+  if (time + 1 < deadline) return null;
+  return (time - deadline >= interval ? time : deadline) + interval;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function hasKeys(value: Record<string, unknown>, keys: string[]): boolean {
+  return Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
+}
+
+export function isCustomPalette(value: unknown): value is CustomPalette {
+  return isRecord(value) && hasKeys(value, ['version', 'colors', 'style', 'mapping', 'angle', 'scale']) && value.version === 1 &&
+    Array.isArray(value.colors) && value.colors.length >= 2 && value.colors.length <= 8 &&
+    value.colors.every((color: unknown) => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)) &&
+    (value.style === 'swatches' || value.style === 'gradient') &&
+    (value.mapping === 'shape' || value.mapping === 'tile' || value.mapping === 'spatial') &&
+    typeof value.angle === 'number' && Number.isFinite(value.angle) && value.angle >= 0 && value.angle <= 360 &&
+    typeof value.scale === 'number' && Number.isFinite(value.scale) && value.scale >= 1 && value.scale <= 100;
+}
+
+export function isMotionSettings(value: unknown): value is MotionSettings {
+  return isRecord(value) && hasKeys(value, ['version', 'rotate', 'colors', 'speed', 'phase']) &&
+    value.version === 1 && typeof value.rotate === 'boolean' &&
+    (value.colors === 'off' || value.colors === 'sync' || value.colors === 'staggered') &&
+    typeof value.speed === 'number' && Number.isFinite(value.speed) && value.speed >= 0.1 && value.speed <= 3 &&
+    typeof value.phase === 'number' && Number.isFinite(value.phase) && value.phase >= 0 && value.phase <= 1;
+}
+
+export function positionHash(p: Point): number {
+  const qx = Math.round(p.x * 2);
+  const qy = Math.round(p.y * 2);
+  let h = (Math.imul(qx, 73856093) ^ Math.imul(qy, 19349663)) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 0x5bd1e995) >>> 0;
+  return (h ^ (h >>> 15)) >>> 0;
+}
+
+function wrap(value: number): number {
+  return ((value % 1) + 1) % 1;
+}
+
+function rgb(hex: string): number[] {
+  return [1, 3, 5].map((offset) => parseInt(hex.slice(offset, offset + 2), 16));
+}
+
+function hex(channels: number[]): string {
+  return `#${channels.map((channel) => Math.round(channel).toString(16).padStart(2, '0')).join('')}`;
+}
+
+export function customTileColor(palette: CustomPalette, tile: Tile, tileSize: number): string {
+  const index = palette.mapping === 'shape' && tile.colorIndex !== undefined
+    ? tile.colorIndex : positionHash(tile.center);
+  let position: number;
+  if (palette.mapping === 'spatial') {
+    const theta = palette.angle * Math.PI / 180;
+    position = wrap((tile.center.x * Math.cos(theta) + tile.center.y * Math.sin(theta)) / (tileSize * palette.scale));
+  } else if (palette.style === 'swatches') {
+    return palette.colors[index % palette.colors.length];
+  } else {
+    position = palette.mapping === 'shape' && tile.colorIndex !== undefined
+      ? (index % palette.colors.length) / (palette.colors.length - 1)
+      : index / 0xffffffff;
+  }
+  if (palette.style === 'swatches') {
+    return palette.colors[Math.min(Math.floor(position * palette.colors.length), palette.colors.length - 1)];
+  }
+  const segment = position * (palette.colors.length - 1);
+  const left = Math.min(Math.floor(segment), palette.colors.length - 2);
+  const fraction = segment - left;
+  const a = rgb(palette.colors[left]);
+  const b = rgb(palette.colors[left + 1]);
+  return hex(a.map((channel, i) => channel + (b[i] - channel) * fraction));
+}
+
+export function cycleTileColor(color: string, tile: Tile, motion: MotionSettings): string {
+  if (motion.colors === 'off') return color;
+  const hsl = /^hsl\(([-.\d]+),\s*([.\d]+)%,\s*([.\d]+)%\)$/.exec(color);
+  let hue: number;
+  let saturation: number;
+  let lightness: number;
+  if (hsl) {
+    hue = Number(hsl[1]) / 360;
+    saturation = Number(hsl[2]) / 100;
+    lightness = Number(hsl[3]) / 100;
+  } else {
+    const [r, g, b] = rgb(color).map((channel) => channel / 255);
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const delta = max - min;
+    lightness = (max + min) / 2;
+    saturation = delta === 0 ? 0 : delta / (1 - Math.abs(2 * lightness - 1));
+    hue = delta === 0 ? 0 : max === r ? (g - b) / delta / 6
+      : max === g ? ((b - r) / delta + 2) / 6 : ((r - g) / delta + 4) / 6;
+  }
+  const offset = motion.colors === 'staggered' ? positionHash(tile.center) / 0x100000000 : 0;
+  hue = wrap(hue + motion.phase + offset);
+  if (saturation === 0) {
+    lightness = Math.max(0, Math.min(1, lightness + 0.2 * Math.sin(hue * 2 * Math.PI)));
+  }
+  const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
+  const x = chroma * (1 - Math.abs((hue * 6) % 2 - 1));
+  const m = lightness - chroma / 2;
+  const sector = Math.floor(hue * 6);
+  const channels = sector === 0 ? [chroma, x, 0] : sector === 1 ? [x, chroma, 0]
+    : sector === 2 ? [0, chroma, x] : sector === 3 ? [0, x, chroma]
+    : sector === 4 ? [x, 0, chroma] : [chroma, 0, x];
+  return hex(channels.map((channel) => (channel + m) * 255));
+}

@@ -45,4 +45,30 @@ describe('permalinks', () => {
     expect(readPermalink('').state).toEqual(INITIAL_STATE);
     expect(readPermalink('?zoom=5').state.zoomLevel).toBe(5);
   });
+
+  it('round-trips bounded custom palette and motion settings', () => {
+    const state = {
+      ...INITIAL_STATE,
+      colorScheme: 'custom' as const,
+      customPalette: { ...INITIAL_STATE.customPalette, colors: ['#112233', '#abcdef'], style: 'gradient' as const, mapping: 'spatial' as const },
+      motion: { ...INITIAL_STATE.motion, rotate: true, colors: 'staggered' as const, phase: 0.25, speed: 2 },
+    };
+    const url = writePermalink(new URL('https://example.com/'), state);
+    expect(readPermalink(url.search)).toEqual({ state, invalid: [] });
+  });
+
+  it('rejects invalid and oversized custom settings without losing valid settings', () => {
+    const params = new URLSearchParams({
+      colorScheme: 'custom',
+      customPalette: JSON.stringify({ ...INITIAL_STATE.customPalette, colors: ['red', '#ffffff'] }),
+      motion: 'x'.repeat(513),
+      zoom: '2',
+    });
+    const result = readPermalink(params.toString());
+    expect(result.invalid).toEqual(['customPalette', 'motion']);
+    expect(result.state.customPalette).toEqual(INITIAL_STATE.customPalette);
+    expect(result.state.zoomLevel).toBe(2);
+    const unknownVersion = new URLSearchParams({ motion: JSON.stringify({ ...INITIAL_STATE.motion, version: 2 }) });
+    expect(readPermalink(unknownVersion.toString()).invalid).toEqual(['motion']);
+  });
 });

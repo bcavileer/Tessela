@@ -1,5 +1,6 @@
 import { AnimationSpeed, ColorScheme, PatternParameters, TilingState, TilingType } from '@/types/tiling';
 import { TILING_REGISTRY } from '@/lib/tilings';
+import { DEFAULT_MOTION, DEFAULT_PALETTE, isCustomPalette, isMotionSettings } from '@/lib/creative';
 
 export const INITIAL_STATE: TilingState = {
   currentTiling: 'hexagonal',
@@ -7,6 +8,8 @@ export const INITIAL_STATE: TilingState = {
   panX: 0,
   panY: 0,
   colorScheme: 'default',
+  customPalette: DEFAULT_PALETTE,
+  motion: DEFAULT_MOTION,
   showGridLines: true,
   animationSpeed: 'normal',
   tileSize: 40,
@@ -23,6 +26,7 @@ export const INITIAL_STATE: TilingState = {
 };
 
 export const COLOR_SCHEMES: ColorScheme[] = ['default', 'rainbow', 'monochrome', 'pastel', 'ocean', 'sunset', 'forest', 'neon', 'earth', 'gradient'];
+const allColorSchemes: ColorScheme[] = [...COLOR_SCHEMES, 'custom'];
 const speeds: AnimationSpeed[] = ['slow', 'normal', 'fast', 'instant'];
 const tilings: TilingType[] = TILING_REGISTRY.map((entry) => entry.id);
 
@@ -57,6 +61,21 @@ export function readPermalink(search: string): { state: TilingState; invalid: st
     return fallback;
   }
 
+  function structured<T>(key: string, fallback: T, isValid: (value: unknown) => value is T): T {
+    const raw = value(key);
+    if (raw === null) return fallback;
+    if (raw.length <= 512) {
+      try {
+        const parsed: unknown = JSON.parse(raw);
+        if (isValid(parsed)) return parsed;
+      } catch (error) {
+        if (!(error instanceof SyntaxError)) throw error;
+      }
+    }
+    invalid.push(key);
+    return fallback;
+  }
+
   const defaults = INITIAL_STATE.patternParams;
   const patternParams: PatternParameters = {
     truncationLevel: number('truncationLevel', defaults.truncationLevel!, 0, 1),
@@ -74,7 +93,9 @@ export function readPermalink(search: string): { state: TilingState; invalid: st
       zoomLevel: number('zoom', INITIAL_STATE.zoomLevel, 0.1, 5),
       panX: number('panX', INITIAL_STATE.panX, -1e9, 1e9),
       panY: number('panY', INITIAL_STATE.panY, -1e9, 1e9),
-      colorScheme: choice('colorScheme', COLOR_SCHEMES, INITIAL_STATE.colorScheme),
+      colorScheme: choice('colorScheme', allColorSchemes, INITIAL_STATE.colorScheme),
+      customPalette: structured('customPalette', INITIAL_STATE.customPalette, isCustomPalette),
+      motion: structured('motion', INITIAL_STATE.motion, isMotionSettings),
       showGridLines: gridLines,
       animationSpeed: choice('animationSpeed', speeds, INITIAL_STATE.animationSpeed),
       tileSize: number('tileSize', INITIAL_STATE.tileSize, 10, 100),
@@ -103,6 +124,13 @@ export function writePermalink(url: URL, state: TilingState): URL {
   };
   for (const [key, value] of Object.entries(values)) {
     if (value !== undefined) result.searchParams.set(key, String(value));
+  }
+  for (const [key, value, fallback] of [
+    ['customPalette', state.customPalette, DEFAULT_PALETTE],
+    ['motion', state.motion, DEFAULT_MOTION],
+  ] as const) {
+    if (JSON.stringify(value) === JSON.stringify(fallback)) result.searchParams.delete(key);
+    else result.searchParams.set(key, JSON.stringify(value));
   }
   return result;
 }

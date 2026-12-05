@@ -30,11 +30,13 @@ This is a full-stack TypeScript web application that allows users to create and 
 - **Performance**: Optimized rendering with requestAnimationFrame
 
 ### Performance Architecture
-- **Double Buffering**: Off-screen canvas rendering with intelligent blit operations for smooth panning; the buffer automatically re-renders when panning moves beyond its extent
+- **Double Buffering**: Static scenes use a padded off-screen buffer for smooth panning. When animation effects are selected, the buffer is viewport-sized and panning re-renders as needed.
+- **Animation**: Playback caches generated geometry and draws into a single viewport-sized buffer at up to 30 FPS, falling back to 20 for heavier frames. Conservative tile limits and a frame-time budget pause overly expensive scenes with a warning.
 - **Smart Rendering**: Separates expensive tile computation from fast pixel copying operations
 - **Idle Detection**: Automatic FPS counter reset to 0 after 500ms of inactivity with visual indicator
-- **60 FPS Limiting**: Throttled rendering prevents excessive GPU/CPU usage while maintaining smoothness
+- **Static rendering**: Blits are throttled to at most 60 FPS
 - **Viewport-Driven Generation**: The renderer computes the visible world-space bounds (zoom/rotation aware) and generators only produce tiles covering that area; aperiodic tilings degrade detail gracefully at extreme zoom-out to stay within a tile budget
+- **Penrose P2/P3 bounds**: These generators seed subdivision from their bounds. Rendering uses consistent buffered and rotation-covering bounds so selecting animation or exporting the current view does not reseed the patch; panning and resizing may still change it.
 
 ## Key Components
 

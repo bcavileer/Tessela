@@ -1,17 +1,78 @@
-import { Point, Tile, TilingType, ColorScheme, PatternParameters } from '@/types/tiling';
+import { Point, Tile, TilingType, ColorScheme, PatternParameters, CustomPalette, MotionSettings } from '@/types/tiling';
 import { getTiling } from './tilings';
 import { Bounds, bbox, boundsIntersect, centroid } from './tilings/geometry';
+import { customTileColor, cycleTileColor, positionHash } from './creative';
 
 export interface RenderOptions {
   zoomLevel: number;
   panX: number;
   panY: number;
   colorScheme: ColorScheme;
+  customPalette?: CustomPalette;
+  motion?: MotionSettings;
   showGridLines: boolean;
   tileSize: number;
   rotation: number;
   tileSpacing?: number;
   patternParams?: PatternParameters;
+}
+
+export function renderRotation(options: RenderOptions): number {
+  return options.rotation + (options.motion?.rotate ? options.motion.phase * 360 : 0);
+}
+
+export function sceneTileColor(options: RenderOptions, tile: Tile): string {
+  let color: string;
+  if (options.colorScheme === 'custom') {
+    if (!options.customPalette) throw new Error('Custom palette settings are required');
+    color = customTileColor(options.customPalette, tile, options.tileSize);
+  } else {
+    color = getTileColor(options.colorScheme, tile);
+  }
+  return options.motion ? cycleTileColor(color, tile, options.motion) : color;
+}
+
+export interface SceneGeometry {
+  tile: Tile;
+  vertices: Point[];
+}
+
+export function generateGeometry(
+  type: TilingType,
+  options: RenderOptions,
+  viewWidth: number,
+  viewHeight: number,
+  padX = 0,
+  padY = 0
+): SceneGeometry[] {
+  const theta = (renderRotation(options) * Math.PI) / 180;
+  const bounds = options.motion?.rotate
+    ? computeRotationBounds(viewWidth, viewHeight, padX, padY, options.zoomLevel, options.panX, options.panY)
+    : computeWorldBounds(viewWidth, viewHeight, padX, padY, options.zoomLevel, options.panX, options.panY, theta);
+  let generationBounds = bounds;
+  if (type === 'penrose' && options.patternParams?.penroseType !== 'P1') {
+    // P2/P3 seed their subdivision from the bounds, so buffer changes must not
+    // change the seed when animation is enabled or a current frame is exported.
+    const buffered = computeWorldBounds(viewWidth, viewHeight, viewWidth * 0.75, viewHeight * 0.75,
+      options.zoomLevel, options.panX, options.panY, options.rotation * Math.PI / 180);
+    const rotating = computeRotationBounds(viewWidth, viewHeight, 0, 0,
+      options.zoomLevel, options.panX, options.panY);
+    const roundingMargin = 2 / options.zoomLevel;
+    generationBounds = {
+      minX: Math.min(bounds.minX, Math.min(buffered.minX, rotating.minX) - roundingMargin),
+      minY: Math.min(bounds.minY, Math.min(buffered.minY, rotating.minY) - roundingMargin),
+      maxX: Math.max(bounds.maxX, Math.max(buffered.maxX, rotating.maxX) + roundingMargin),
+      maxY: Math.max(bounds.maxY, Math.max(buffered.maxY, rotating.maxY) + roundingMargin),
+    };
+  }
+  const tiles = getTiling(type).generate(generationBounds, options.tileSize, options.patternParams ?? {});
+  const spacing = Math.max(0, Math.min(0.9, options.tileSpacing ?? 0));
+  return tiles
+    .filter((tile) => boundsIntersect(bbox(tile.vertices), bounds))
+    .map((tile) => ({
+      tile,
+      vertices: spacing > 0 ? shrinkTile(tile.vertices, spacing) : tile.vertices,
+    }));
 }
 
 export function generateScene(
@@ -22,17 +83,17 @@ export function generateScene(
   padX = 0,
   padY = 0
 ): { tile: Tile; vertices: Point[]; color: string }[] {
-  const theta = (options.rotation * Math.PI) / 180;
-  const bounds = computeWorldBounds(viewWidth, viewHeight, padX, padY, options.zoomLevel, options.panX, options.panY, theta);
-  const tiles = getTiling(type).generate(bounds, options.tileSize, options.patternParams ?? {});
-  const spacing = Math.max(0, Math.min(0.9, options.tileSpacing ?? 0));
-  return tiles
-    .filter((tile) => boundsIntersect(bbox(tile.vertices), bounds))
-    .map((tile) => ({
-      tile,
-      vertices: spacing > 0 ? shrinkTile(tile.vertices, spacing) : tile.vertices,
-      color: getTileColor(options.colorScheme, tile),
-    }));
+  return generateGeometry(type, options, viewWidth, viewHeight, padX, padY)
+    .map(({ tile, vertices }) => ({ tile, vertices, color: sceneTileColor(options, tile) }));
+}
+
+function computeRotationBounds(
+  width: number, height: number, padX: number, padY: number, zoom: number, panX: number, panY: number
+): Bounds {
+  const radius = Math.hypot(width / 2 + padX, height / 2 + padY) / zoom + 2;
+  const cx = width / 2 - panX;
+  const cy = height / 2 - panY;
+  return { minX: cx - radius, maxX: cx + radius, minY: cy - radius, maxY: cy + radius };
 }
 
 function computeWorldBounds(
@@ -100,7 +161,17 @@ export class TilingRenderer {
     options: RenderOptions
   ): { tileCount: number; renderTime: number } {
     const startTime = performance.now();
-    const { zoomLevel: zoom, panX, panY, rotation } = options;
+    const scene = this.prepareGeometry(type, options);
+    return this.renderGeometry(scene, options, startTime);
+  }
+
+  public prepareGeometry(type: TilingType, options: RenderOptions): SceneGeometry[] {
+    return generateGeometry(type, options, this.viewWidth, this.viewHeight, this.padX, this.padY);
+  }
+
+  public renderGeometry(scene: SceneGeometry[], options: RenderOptions, startTime = performance.now()): { tileCount: number; renderTime: number } {
+    const { zoomLevel: zoom, panX, panY } = options;
+    const rotation = renderRotation(options);
     const theta = (rotation * Math.PI) / 180;
     const cx = this.viewWidth / 2;
     const cy = this.viewHeight / 2;
@@ -111,8 +182,6 @@ export class TilingRenderer {
     this.ctx.fillStyle = '#f9fafb';
     this.ctx.fillRect(0, 0, bufW, bufH);
 
-    const scene = generateScene(type, options, this.viewWidth, this.viewHeight, this.padX, this.padY);
-
     this.ctx.save();
     this.ctx.translate(this.padX + cx, this.padY + cy);
     this.ctx.rotate(theta);
@@ -120,14 +189,14 @@ export class TilingRenderer {
     this.ctx.translate(panX - cx, panY - cy);
 
     let drawn = 0;
-    for (const { vertices, color } of scene) {
+    for (const { tile, vertices } of scene) {
       this.ctx.beginPath();
       this.ctx.moveTo(vertices[0].x, vertices[0].y);
       for (let i = 1; i < vertices.length; i++) {
         this.ctx.lineTo(vertices[i].x, vertices[i].y);
       }
       this.ctx.closePath();
-      this.ctx.fillStyle = color;
+      this.ctx.fillStyle = sceneTileColor(options, tile);
       this.ctx.fill();
       if (options.showGridLines) {
         this.ctx.strokeStyle = '#6b7280';
@@ -155,19 +224,6 @@ function shrinkTile(vertices: Point[], spacing: number): Point[] {
   }));
 }
 
-/**
- * Stable position hash so a tile keeps its color as the viewport moves.
- * Quantizes the tile center; identical tiles across re-generations produce
- * identical hashes.
- */
-function positionHash(p: Point): number {
-  const qx = Math.round(p.x * 2);
-  const qy = Math.round(p.y * 2);
-  let h = (Math.imul(qx, 73856093) ^ Math.imul(qy, 19349663)) >>> 0;
-  h = Math.imul(h ^ (h >>> 13), 0x5bd1e995) >>> 0;
-  return (h ^ (h >>> 15)) >>> 0;
-}
-
 export function getTileColor(colorScheme: ColorScheme, tile: Tile): string {
   // Shape-class index when the generator provides one (e.g. thick vs thin
   // Penrose rhombi); otherwise a stable position-based hash.
@@ -175,6 +231,8 @@ export function getTileColor(colorScheme: ColorScheme, tile: Tile): string {
     ? tile.colorIndex
     : positionHash(tile.center);
   switch (colorScheme) {
+    case 'custom':
+      throw new Error('Custom palette settings are required');
     case 'rainbow': {
       const hue = (index * 137.508) % 360; // golden angle
       return `hsl(${hue}, 70%, 85%)`;

@@ -35,7 +35,8 @@ Highlights:
 - Pattern-specific controls (Penrose variant & detail, hexagon orientation,
   triangle shape, snub chirality, truncation level)
 - An About panel for each tiling, with explanations and further reading
-- Ten color schemes + a universal tile-spacing ("grout") control
+- Ten color schemes, custom palettes and a universal tile-spacing ("grout") control
+- Optional rotation and synchronized or fiber-optic color animation
 - Randomize the current tiling's pattern settings and colors
 - Canvas fullscreen with an exit button and Escape support
 - PNG / JPG / vector SVG export at preset or custom resolutions
@@ -44,6 +45,34 @@ Highlights:
 
 On phones, tap **Controls** to open the pattern and appearance drawer. Close it
 to return to the full-width canvas; tap **Status** to show rendering details.
+
+### Custom colors and animation
+
+Choose **Custom Palette** under Appearance to edit two to eight colors. Reorder
+them, choose discrete swatches or a smooth gradient, and map colors by stable
+tile position, tile shape/type, or a spatial gradient. Gradient stops are
+evenly spaced and interpolated in sRGB; spatial gradients repeat in world space.
+Tiles without shape metadata use stable position-based colors. These mappings
+do not guarantee that adjacent tiles have different colors.
+
+Open **Animation** to rotate the pattern or cycle colors together or with
+stable per-tile offsets (fiber-optic). Hue rotates continuously around the
+color wheel; grayscale colors pulse in brightness. Play, pause, adjust speed
+and scrub the phase. A cycle takes 12 seconds at 1× speed. Animation starts
+paused, including when reduced motion is enabled; pressing Play is an explicit
+opt-in. Playback suspends while the page is hidden and resumes without a jump
+only if it was playing before.
+
+Penrose P2/P3 regeneration depends on the view bounds, so panning or resizing
+can change the generated patch; the color offsets remain stable for tiles
+whose positions are unchanged.
+
+Playback caches geometry and uses one viewport-sized buffer, not a full set of
+pre-rendered frames. It targets up to 30 frames per second, falling back to
+20 when rendering is expensive. Dense scenes may
+be rejected by a conservative 12,000-tile estimate or actual tile limit;
+playback also pauses with a warning after three consecutive frames exceeding
+50 ms. Zoom in, increase tile size or reduce detail if that happens.
 
 ### Sharing a view
 
@@ -54,12 +83,19 @@ recipient's window size. Browser back and forward restore link settings.
 Unrecognized query parameters are preserved. Invalid supported values are
 reported and replaced with defaults.
 
+**Copy Link** captures the currently displayed animation frame; the recipient
+sees it paused. The address bar does not change on every animation frame, so
+copying it directly while playback is running may restore an earlier frame.
+PNG, JPG and SVG exports are still images of the current frame, not videos.
+
 Parameters are `tiling`, `zoom` (0.1–5), `panX` and `panY` (world coordinates,
 −1,000,000,000–1,000,000,000), `colorScheme`, `showGridLines` (`true` or
-`false`), `animationSpeed`, `tileSize` (10–100), `rotation` (0–360),
+`false`), `customPalette`, `motion`, `animationSpeed`, `tileSize` (10–100), `rotation` (0–360),
 `tileSpacing` (0–0.4), `truncationLevel` (0–1), `triangleType`,
 `hexOrientation`, `penroseType`, `iterations` (integer 1–7), and
 `snubChirality`. Select values correspond to the available controls.
+`customPalette` and `motion` are versioned JSON values, each limited to 512
+characters; use the controls and Copy Link to construct them.
 
 ## Development
 
@@ -115,6 +151,9 @@ to 3840 pixels per side and 8,294,400 pixels total. Extremely dense views and
 pan positions outside ±10,000 are rejected to limit work. Requests are limited
 to approximately 10 per minute per client per Cloudflare location; the limit
 is not a global spending cap. Successful responses are cached for one hour.
+The local Worker supports custom palettes and still animation frames; the
+deployed Worker will support these settings only after a separately approved
+deployment.
 
 The test API is deployed at `https://tessella-wallpaper.bcavileer.workers.dev`:
 

@@ -103,8 +103,8 @@ async function pageFitsViewport(page) {
   return page.evaluate(() => document.documentElement.scrollHeight === document.documentElement.clientHeight);
 }
 
-async function compareSvgToCanvas(page, text) {
-  return page.evaluate(async (svgText) => {
+async function compareSvgToCanvas(page, text, referenceDataUrl) {
+  return page.evaluate(async ({ svgText, referenceDataUrl }) => {
     const source = new Image();
     const url = URL.createObjectURL(new Blob([svgText], { type: 'image/svg+xml' }));
     try {
@@ -117,7 +117,20 @@ async function compareSvgToCanvas(page, text) {
       scratch.height = source.height;
       const ctx = scratch.getContext('2d');
       ctx.drawImage(source, 0, 0);
-      const visible = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+      let visible;
+      if (referenceDataUrl) {
+        const image = new Image();
+        image.src = referenceDataUrl;
+        await image.decode();
+        const reference = document.createElement('canvas');
+        reference.width = image.width;
+        reference.height = image.height;
+        const referenceContext = reference.getContext('2d');
+        referenceContext.drawImage(image, 0, 0);
+        visible = referenceContext.getImageData(0, 0, image.width, image.height).data;
+      } else {
+        visible = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+      }
       const exported = ctx.getImageData(0, 0, source.width, source.height).data;
       let total = 0, matches = 0;
       for (let y = 10; y < source.height; y += 37) {
@@ -131,7 +144,7 @@ async function compareSvgToCanvas(page, text) {
     } finally {
       URL.revokeObjectURL(url);
     }
-  }, text);
+  }, { svgText: text, referenceDataUrl });
 }
 
 async function main() {
@@ -531,6 +544,148 @@ async function main() {
     await page.locator('aside').getByRole('button', { name: 'Zoom in', exact: true }).click();
     check(Number(await highZoom.getAttribute('aria-valuenow')) > 4, 'zooming in above 300% does not zoom out');
 
+    console.log('Creative palettes and animation:');
+    const creative = await browser.newPage({
+      viewport: { width: 1100, height: 740 },
+      permissions: ['clipboard-read', 'clipboard-write'],
+      reducedMotion: 'reduce',
+    });
+    creative.on('pageerror', (e) => pageErrors.push(e.message));
+    await creative.goto(`${BASE_URL}?tiling=penrose&penroseType=P3&iterations=4`, { waitUntil: 'networkidle' });
+    await creative.getByRole('combobox', { name: 'Color Scheme' }).click();
+    await creative.getByRole('option', { name: 'Custom Palette' }).click();
+    await creative.getByLabel('Color 1', { exact: true }).fill('#123456');
+    await creative.getByRole('button', { name: 'Add color' }).click();
+    check(await creative.getByLabel('Color 5', { exact: true }).isVisible(), 'custom palette colors can be added');
+    await creative.getByRole('button', { name: 'Move color 5 up' }).click();
+    check(await creative.getByLabel('Color 4', { exact: true }).inputValue() === '#ffffff', 'palette colors can be reordered');
+    await creative.getByRole('button', { name: 'Remove color 4' }).click();
+    check(await creative.getByLabel('Color 5', { exact: true }).count() === 0, 'palette colors can be removed');
+    await creative.getByRole('combobox', { name: 'Palette style' }).click();
+    await creative.getByRole('option', { name: 'Smooth gradient' }).click();
+    await creative.getByRole('combobox', { name: 'Color mapping' }).click();
+    await creative.getByRole('option', { name: 'Spatial gradient' }).click();
+    await creative.getByRole('slider', { name: 'Gradient angle' }).waitFor({ state: 'visible' });
+    check(await creative.getByRole('slider', { name: 'Gradient angle' }).isVisible() &&
+      await creative.getByRole('slider', { name: 'Gradient repeat' }).isVisible(), 'spatial gradients expose angle and repeat controls');
+    await creative.getByRole('button', { name: 'Animation', exact: true }).click();
+    await creative.waitForTimeout(500);
+    const beforeRotation = await creative.locator('canvas').evaluate((canvas) => canvas.toDataURL());
+    await creative.getByRole('checkbox', { name: 'Rotate pattern' }).check();
+    await creative.waitForTimeout(500);
+    const rotationMatch = await creative.evaluate(async (previous) => {
+      const canvas = document.querySelector('canvas');
+      const image = new Image();
+      image.src = previous;
+      await image.decode();
+      const reference = document.createElement('canvas');
+      reference.width = canvas.width;
+      reference.height = canvas.height;
+      const context = reference.getContext('2d');
+      context.drawImage(image, 0, 0);
+      const before = context.getImageData(0, 0, canvas.width, canvas.height).data;
+      const after = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+      let total = 0, matches = 0;
+      for (let i = 0; i < before.length; i += 4 * 23) {
+        if ([0, 1, 2].every((offset) => Math.abs(before[i + offset] - after[i + offset]) <= 8)) matches++;
+        total++;
+      }
+      return matches / total;
+    }, beforeRotation);
+    check(rotationMatch > 0.99, `enabling paused rotation preserves the Penrose P3 view (${Math.round(rotationMatch * 100)}% sampled pixels)`);
+    await creative.getByRole('combobox', { name: 'Color animation' }).click();
+    await creative.getByRole('option', { name: 'Fiber-optic' }).click();
+    await creative.getByRole('button', { name: 'Play animation' }).waitFor({ state: 'visible' });
+    check(await creative.getByRole('button', { name: 'Play animation' }).isVisible(), 'animation starts paused with reduced motion');
+    await creative.waitForTimeout(500);
+    const initialAnimationFrame = await creative.locator('canvas').evaluate((canvas) => canvas.toDataURL());
+    const addressBeforePlayback = await creative.evaluate(() => location.search);
+    await creative.getByRole('button', { name: 'Play animation' }).click();
+    await creative.waitForFunction((previous) => document.querySelector('canvas').toDataURL() !== previous, initialAnimationFrame);
+    await creative.waitForTimeout(400);
+    check(await creative.getByRole('button', { name: 'Pause animation' }).isVisible(), 'explicit playback works with reduced motion');
+    check(await creative.evaluate(() => location.search) === addressBeforePlayback, 'animation does not update the address every frame');
+    await creative.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    const hiddenFrame = await creative.locator('canvas').evaluate((canvas) => canvas.toDataURL());
+    await creative.waitForTimeout(300);
+    check(await creative.locator('canvas').evaluate((canvas) => canvas.toDataURL()) === hiddenFrame, 'animation stops rendering while hidden');
+    await creative.evaluate(() => {
+      delete document.hidden;
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await creative.waitForFunction((previous) => document.querySelector('canvas').toDataURL() !== previous, hiddenFrame);
+    check(await creative.getByRole('button', { name: 'Pause animation' }).isVisible(), 'animation resumes only when it was playing before hiding');
+    await creative.getByRole('button', { name: 'Export Image' }).click();
+    await creative.getByRole('combobox', { name: 'Export Format' }).click();
+    await creative.getByRole('option', { name: /SVG/ }).click();
+    const animatedDownload = creative.waitForEvent('download');
+    const exportFrame = await creative.evaluate(() => {
+      const frame = document.querySelector('canvas').toDataURL();
+      Array.from(document.querySelectorAll('button')).find((button) => button.textContent.trim() === 'Download').click();
+      return frame;
+    });
+    const animatedSvg = fs.readFileSync(await (await animatedDownload).path(), 'utf8');
+    const animatedMatch = await compareSvgToCanvas(creative, animatedSvg, exportFrame);
+    check(animatedMatch > 0.9, `SVG exports the current animation frame (${Math.round(animatedMatch * 100)}% sampled pixels)`);
+    await creative.getByRole('dialog', { name: 'Export Pattern' }).waitFor({ state: 'hidden' });
+    await creative.getByRole('button', { name: 'Export Image' }).click();
+    await creative.getByRole('combobox', { name: 'Export Format' }).click();
+    await creative.getByRole('option', { name: /PNG/ }).click();
+    const pngDownload = creative.waitForEvent('download');
+    const pngFrame = await creative.evaluate(() => {
+      const frame = document.querySelector('canvas').toDataURL();
+      Array.from(document.querySelectorAll('button')).find((button) => button.textContent.trim() === 'Download').click();
+      return frame;
+    });
+    const animatedPng = fs.readFileSync(await (await pngDownload).path()).toString('base64');
+    const pngMatches = await creative.evaluate(async ({ frame, png }) => {
+      const pixels = async (src) => {
+        const image = new Image();
+        image.src = src;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const context = canvas.getContext('2d');
+        context.drawImage(image, 0, 0);
+        return context.getImageData(0, 0, image.width, image.height).data;
+      };
+      const expected = await pixels(frame);
+      const actual = await pixels(`data:image/png;base64,${png}`);
+      return expected.length === actual.length && expected.every((value, index) => value === actual[index]);
+    }, { frame: pngFrame, png: animatedPng });
+    check(pngMatches, 'PNG exports the exact current animation frame');
+    await creative.getByRole('dialog', { name: 'Export Pattern' }).waitFor({ state: 'hidden' });
+    const sharedFrame = await creative.evaluate(() => {
+      const frame = document.querySelector('canvas').toDataURL();
+      Array.from(document.querySelectorAll('button')).find((button) => button.textContent.trim() === 'Copy Link').click();
+      return frame;
+    });
+    await creative.waitForTimeout(200);
+    const creativeLink = await creative.evaluate(() => navigator.clipboard.readText());
+    const creativeUrl = new URL(creativeLink);
+    check(JSON.parse(creativeUrl.searchParams.get('customPalette')).colors[0] === '#123456' &&
+      JSON.parse(creativeUrl.searchParams.get('motion')).phase > 0, 'sharing captures custom colors and the current frame');
+    await creative.goto(creativeLink, { waitUntil: 'networkidle' });
+    await creative.waitForTimeout(700);
+    check(await creative.locator('canvas').evaluate((canvas) => canvas.toDataURL()) === sharedFrame,
+      'creative link restores the exact frame');
+    await creative.getByRole('button', { name: 'Animation', exact: true }).click();
+    check(await creative.getByRole('button', { name: 'Play animation' }).isVisible(), 'shared animation restores paused');
+    await creative.close();
+    const denseAnimation = await browser.newPage({ viewport: { width: 1100, height: 740 } });
+    await denseAnimation.goto(`${BASE_URL}?tiling=penrose&penroseType=P3&iterations=7`, { waitUntil: 'networkidle' });
+    await denseAnimation.getByRole('button', { name: 'Animation', exact: true }).click();
+    await denseAnimation.getByRole('checkbox', { name: 'Rotate pattern' }).check();
+    await denseAnimation.getByRole('button', { name: 'Play animation' }).click();
+    await denseAnimation.getByText('Animation paused', { exact: true }).waitFor();
+    check(await denseAnimation.getByText('Animation paused', { exact: true }).isVisible() &&
+      await denseAnimation.getByRole('button', { name: 'Play animation' }).isVisible(), 'dense animation stops with a visible resource warning');
+    await denseAnimation.close();
+
     console.log('Mobile and high-DPI layout:');
     const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true });
     mobile.on('pageerror', (e) => pageErrors.push(e.message));
@@ -703,8 +858,41 @@ async function main() {
         (button) => button.scrollWidth <= button.clientWidth && button.scrollHeight <= button.clientHeight
       ), `${name} fits the narrower drawer at increased text size`);
     }
+    await largeText.getByRole('combobox', { name: 'Color Scheme' }).click();
+    await largeText.getByRole('option', { name: 'Custom Palette' }).click();
+    for (const name of ['Palette style', 'Color mapping', 'Color 1', 'Move color 1 down', 'Remove color 1']) {
+      check(await largeText.getByLabel(name, { exact: true }).evaluate((element) => {
+        const bounds = element.getBoundingClientRect();
+        const drawer = element.closest('[role=dialog]').getBoundingClientRect();
+        return bounds.left >= drawer.left && bounds.right <= drawer.right && element.scrollWidth <= element.clientWidth;
+      }), `${name} remains accessible in the enlarged mobile palette editor`);
+    }
     await largeText.close();
     await mobile.close();
+
+    const creativeMobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true });
+    const mobileMotion = JSON.stringify({ version: 1, rotate: true, colors: 'staggered', speed: 1, phase: 0.25 });
+    await creativeMobile.goto(`${BASE_URL}?tiling=penrose&penroseType=P3&iterations=4&motion=${encodeURIComponent(mobileMotion)}`,
+      { waitUntil: 'networkidle' });
+    await creativeMobile.waitForTimeout(600);
+    await creativeMobile.getByRole('button', { name: 'Controls', exact: true }).click();
+    const creativeMobileDrawer = creativeMobile.getByRole('dialog', { name: 'Controls' });
+    await creativeMobileDrawer.getByRole('button', { name: 'Export Image' }).click();
+    await creativeMobile.getByRole('combobox', { name: 'Export Format' }).click();
+    await creativeMobile.getByRole('option', { name: /SVG/ }).click();
+    const mobileCreativeDownload = creativeMobile.waitForEvent('download');
+    await creativeMobile.getByRole('button', { name: 'Download' }).click();
+    const mobileCreativeSvg = fs.readFileSync(await (await mobileCreativeDownload).path(), 'utf8');
+    const mobileCreativeMatch = await compareSvgToCanvas(creativeMobile, mobileCreativeSvg);
+    check(mobileCreativeMatch > 0.9, `high-DPI mobile SVG matches the animation frame (${Math.round(mobileCreativeMatch * 100)}% sampled pixels)`);
+    await creativeMobile.getByRole('dialog', { name: 'Export Pattern' }).waitFor({ state: 'hidden' });
+    await creativeMobileDrawer.getByRole('button', { name: 'Animation', exact: true }).click();
+    const mobileFrameBeforePlay = await creativeMobile.locator('canvas').evaluate((canvas) => canvas.toDataURL());
+    await creativeMobileDrawer.getByRole('button', { name: 'Play animation' }).click();
+    await creativeMobile.waitForFunction((previous) => document.querySelector('canvas').toDataURL() !== previous, mobileFrameBeforePlay);
+    check(await creativeMobileDrawer.getByRole('button', { name: 'Pause animation' }).isVisible(),
+      'animation plays on a high-DPI phone-sized canvas');
+    await creativeMobile.close();
 
     const highDpi = await browser.newPage({ viewport: { width: 1400, height: 900 }, deviceScaleFactor: 2 });
     highDpi.on('pageerror', (e) => pageErrors.push(e.message));

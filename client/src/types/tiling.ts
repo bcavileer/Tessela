@@ -11,7 +11,24 @@ export type TilingType =
   | 'penrose' 
   | 'ammann-beenker';
 
-export type ColorScheme = 'default' | 'rainbow' | 'monochrome' | 'pastel' | 'ocean' | 'sunset' | 'forest' | 'neon' | 'earth' | 'gradient';
+export type ColorScheme = 'default' | 'rainbow' | 'monochrome' | 'pastel' | 'ocean' | 'sunset' | 'forest' | 'neon' | 'earth' | 'gradient' | 'custom';
+
+export interface CustomPalette {
+  version: 1;
+  colors: string[];
+  style: 'swatches' | 'gradient';
+  mapping: 'shape' | 'tile' | 'spatial';
+  angle: number;
+  scale: number;
+}
+
+export interface MotionSettings {
+  version: 1;
+  rotate: boolean;
+  colors: 'off' | 'sync' | 'staggered';
+  speed: number;
+  phase: number;
+}
 
 export type AnimationSpeed = 'slow' | 'normal' | 'fast' | 'instant';
 
@@ -24,6 +41,8 @@ export interface TilingState {
   panX: number;
   panY: number;
   colorScheme: ColorScheme;
+  customPalette: CustomPalette;
+  motion: MotionSettings;
   showGridLines: boolean;
   animationSpeed: AnimationSpeed;
   tileSize: number;

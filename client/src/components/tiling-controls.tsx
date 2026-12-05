@@ -1,10 +1,12 @@
-import { TilingState, ColorScheme } from '@/types/tiling';
+import { TilingState, ColorScheme, MotionSettings } from '@/types/tiling';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ExportDialog } from '@/components/export-dialog';
+import { PaletteEditor } from '@/components/palette-editor';
+import { AnimationControls } from '@/components/animation-controls';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Shuffle, Download, RotateCcw, Minus, Plus, Link } from 'lucide-react';
 
@@ -23,6 +25,10 @@ interface TilingControlsProps {
   onResetView: () => void;
   onRandomize: () => void;
   onCopyLink: () => void;
+  playing: boolean;
+  displayedPhase: number;
+  onMotionChange: (changes: Partial<MotionSettings>) => void;
+  onPlayingChange: (playing: boolean) => void;
 }
 
 export function TilingControls({
@@ -31,7 +37,11 @@ export function TilingControls({
   onExportImage,
   onResetView,
   onRandomize,
-  onCopyLink
+  onCopyLink,
+  playing,
+  displayedPhase,
+  onMotionChange,
+  onPlayingChange
 }: TilingControlsProps) {
   const handleZoomChange = (value: number[]) => {
     onStateChange({ zoomLevel: value[0] });
@@ -77,7 +87,7 @@ export function TilingControls({
               <div>
                 <Label className="block text-sm font-medium text-gray-900 mb-2">Color Scheme</Label>
                 <Select value={tilingState.colorScheme} onValueChange={handleColorSchemeChange}>
-                  <SelectTrigger className="w-full" aria-label="Color Scheme">
+                  <SelectTrigger className="w-full h-auto min-h-10 px-[8px] [&>span]:min-w-0 [&>span]:line-clamp-none [&>span]:break-words [&>span]:text-left [&>svg]:shrink-0" aria-label="Color Scheme">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -91,9 +101,14 @@ export function TilingControls({
                     <SelectItem value="neon">Neon Bright</SelectItem>
                     <SelectItem value="earth">Earth Tones</SelectItem>
                     <SelectItem value="gradient">Cool to Warm</SelectItem>
+                    <SelectItem value="custom">Custom Palette</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
+
+              {tilingState.colorScheme === 'custom' && (
+                <PaletteEditor palette={tilingState.customPalette} onChange={(customPalette) => onStateChange({ customPalette })} />
+              )}
 
               {/* Show Grid Lines */}
               <div>
@@ -204,6 +219,15 @@ export function TilingControls({
                 Reset View
               </Button>
             </div>
+          </AccordionContent>
+        </AccordionItem>
+
+        <AccordionItem value="animation" className="border border-gray-200 rounded-lg">
+          <AccordionTrigger className="px-3 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:no-underline">
+            Animation
+          </AccordionTrigger>
+          <AccordionContent className="px-3 pb-3">
+            <AnimationControls motion={{ ...tilingState.motion, phase: displayedPhase }} playing={playing} onChange={onMotionChange} onPlayingChange={onPlayingChange} />
           </AccordionContent>
         </AccordionItem>
 

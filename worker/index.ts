@@ -3,6 +3,7 @@ import resvgWasm from '@resvg/resvg-wasm/index_bg.wasm';
 import { encode as encodeJpeg } from 'jpeg-js';
 import { readPermalink } from '../client/src/lib/permalink';
 import { renderTilingSvg } from '../client/src/lib/tiling-svg';
+import { renderRotation } from '../client/src/lib/tiling-algorithms';
 import { inspectTiling } from '../client/src/lib/tilings/inspection';
 
 interface Env {
@@ -11,7 +12,7 @@ interface Env {
 
 const parameters = new Set([
   'format', 'width', 'height', 'tiling', 'zoom', 'panX', 'panY',
-  'colorScheme', 'showGridLines', 'tileSize', 'rotation', 'tileSpacing',
+  'colorScheme', 'customPalette', 'motion', 'showGridLines', 'tileSize', 'rotation', 'tileSpacing',
   'truncationLevel', 'triangleType', 'hexOrientation', 'penroseType',
   'iterations', 'snubChirality',
 ]);
@@ -120,9 +121,11 @@ export default {
     }
     const { state, invalid } = readPermalink(url.search);
     if (invalid.length) return error(`Invalid parameters: ${invalid.join(', ')}`, 400);
-    const angle = state.rotation * Math.PI / 180;
-    const worldWidth = (Math.abs(width * Math.cos(angle)) + Math.abs(height * Math.sin(angle))) / state.zoomLevel;
-    const worldHeight = (Math.abs(width * Math.sin(angle)) + Math.abs(height * Math.cos(angle))) / state.zoomLevel;
+    const angle = renderRotation(state) * Math.PI / 180;
+    const worldWidth = state.motion.rotate ? Math.hypot(width, height) / state.zoomLevel
+      : (Math.abs(width * Math.cos(angle)) + Math.abs(height * Math.sin(angle))) / state.zoomLevel;
+    const worldHeight = state.motion.rotate ? worldWidth
+      : (Math.abs(width * Math.sin(angle)) + Math.abs(height * Math.cos(angle))) / state.zoomLevel;
     if (worldWidth * worldHeight / (state.tileSize ** 2) > 50000 ||
         Math.abs(state.panX) > 10000 || Math.abs(state.panY) > 10000) {
       return error('Settings exceed the rendering budget', 400);

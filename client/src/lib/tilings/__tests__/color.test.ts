@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { getTileColor } from '@/lib/tiling-algorithms';
+import { generateGeometry, getTileColor, renderRotation } from '@/lib/tiling-algorithms';
 import { ColorScheme, Tile } from '@/types/tiling';
+import { DEFAULT_MOTION, DEFAULT_PALETTE, customTileColor, cycleTileColor, nextAnimationFrameDeadline } from '@/lib/creative';
+import { INITIAL_STATE } from '@/lib/permalink';
+import { bbox, boundsIntersect } from '@/lib/tilings/geometry';
 
 describe('tile colors', () => {
   it('returns a color for positions whose hash would otherwise be negative', () => {
@@ -9,5 +12,76 @@ describe('tile colors', () => {
     for (const palette of palettes) {
       expect(getTileColor(palette, tile), palette).toMatch(/^#[0-9a-f]{6}$/i);
     }
+  });
+
+  it('maps shape classes and interpolates spatial gradients consistently in world space', () => {
+    const tile: Tile = { center: { x: 100, y: 0 }, vertices: [], colorIndex: 1 };
+    const palette = { ...DEFAULT_PALETTE, colors: ['#000000', '#ffffff'], mapping: 'shape' as const };
+    expect(customTileColor(palette, tile, 100)).toBe('#ffffff');
+    expect(customTileColor({ ...palette, mapping: 'spatial', style: 'gradient', scale: 4 }, tile, 100)).toBe('#404040');
+    expect(customTileColor({ ...palette, mapping: 'spatial', style: 'gradient', scale: 4 }, { ...tile, center: { x: -300, y: 0 } }, 100)).toBe('#404040');
+  });
+
+  it('cycles hues smoothly and gives stable per-tile offsets', () => {
+    const tile: Tile = { center: { x: 60, y: 20 }, vertices: [] };
+    const sync = { ...DEFAULT_MOTION, colors: 'sync' as const, phase: 1 / 3 };
+    expect(cycleTileColor('#ff0000', tile, sync)).toBe('#00ff00');
+    expect(cycleTileColor('#808080', tile, sync)).not.toBe('#808080');
+    const staggered = { ...sync, colors: 'staggered' as const };
+    expect(cycleTileColor('#ff0000', tile, staggered)).toBe(cycleTileColor('#ff0000', tile, staggered));
+    expect(cycleTileColor('#ff0000', tile, staggered)).not.toBe(cycleTileColor('#ff0000', { ...tile, center: { x: 100, y: 20 } }, staggered));
+  });
+
+  it('paces animation steadily at 30 fps on a 60 Hz display without catch-up bursts', () => {
+    const interval = 1000 / 30;
+    let deadline = 0;
+    const frames: number[] = [];
+    for (let frame = 0; frame < 120; frame++) {
+      const time = frame * 1000 / 60;
+      const next = nextAnimationFrameDeadline(time, deadline, interval);
+      if (next !== null) {
+        frames.push(time);
+        deadline = next;
+      }
+    }
+    expect(frames).toHaveLength(60);
+    for (let i = 1; i < frames.length; i++) {
+      expect(frames[i] - frames[i - 1]).toBeCloseTo(interval, 5);
+    }
+    expect(nextAnimationFrameDeadline(200, 33, interval)).toBeCloseTo(200 + interval, 5);
+    expect(nextAnimationFrameDeadline(216, 200 + interval, interval)).toBeNull();
+  });
+
+  it('keeps animated geometry independent of rotation phase', () => {
+    const state = {
+      ...INITIAL_STATE,
+      currentTiling: 'penrose' as const,
+      motion: { ...DEFAULT_MOTION, rotate: true, phase: 0.1 },
+    };
+    const next = { ...state, motion: { ...state.motion, phase: 0.8 } };
+    expect(renderRotation(next)).toBe(288);
+    expect(generateGeometry('penrose', next, 200, 150))
+      .toEqual(generateGeometry('penrose', state, 200, 150));
+  });
+
+  it.each(['P2', 'P3'] as const)('preserves visible %s tiles when animation is enabled', (penroseType) => {
+    const state = {
+      ...INITIAL_STATE,
+      patternParams: { ...INITIAL_STATE.patternParams, penroseType },
+    };
+    const width = 400;
+    const height = 300;
+    const visible = { minX: 0, minY: 0, maxX: width, maxY: height };
+    const onScreen = (scene: ReturnType<typeof generateGeometry>) =>
+      scene.filter(({ tile }) => boundsIntersect(bbox(tile.vertices), visible));
+    const still = onScreen(generateGeometry('penrose', state, width, height, width * 0.75, height * 0.75));
+    const rotated = onScreen(generateGeometry('penrose', {
+      ...state, motion: { ...DEFAULT_MOTION, rotate: true },
+    }, width, height));
+    const cycling = onScreen(generateGeometry('penrose', {
+      ...state, motion: { ...DEFAULT_MOTION, colors: 'sync' },
+    }, width, height));
+    expect(rotated).toEqual(still);
+    expect(cycling).toEqual(still);
   });
 });

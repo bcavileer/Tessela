@@ -6,7 +6,7 @@ import { PatternControls } from '@/components/pattern-controls';
 import { TilingAbout } from '@/components/tiling-about';
 import { TilingInspector } from '@/components/tiling-inspector';
 import { PWAInstallPrompt } from '@/components/pwa-install-prompt';
-import { TilingState, TilingType, CanvasState } from '@/types/tiling';
+import { TilingState, TilingType, CanvasState, MotionSettings } from '@/types/tiling';
 import { Button } from '@/components/ui/button';
 import * as Dialog from '@radix-ui/react-dialog';
 import { MousePointer, Maximize, Menu, X } from 'lucide-react';
@@ -31,6 +31,9 @@ function warnInvalidLink(invalid: string[]) {
 export default function Home() {
   const [initialLink] = useState(() => readPermalink(window.location.search));
   const [tilingState, setTilingState] = useState<TilingState>(initialLink.state);
+  const [playing, setPlaying] = useState(false);
+  const animationPhaseRef = useRef(initialLink.state.motion.phase);
+  const [displayedPhase, setDisplayedPhase] = useState(initialLink.state.motion.phase);
   const [canvasState, setCanvasState] = useState<CanvasState>({
     width: 0,
     height: 0,
@@ -72,6 +75,9 @@ export default function Home() {
     const handlePopState = () => {
       const link = readPermalink(window.location.search);
       warnInvalidLink(link.invalid);
+      setPlaying(false);
+      animationPhaseRef.current = link.state.motion.phase;
+      setDisplayedPhase(link.state.motion.phase);
       setTilingState(link.state);
     };
     window.addEventListener('popstate', handlePopState);
@@ -87,7 +93,7 @@ export default function Home() {
   }, [tilingState]);
 
   const handleCopyLink = async () => {
-    const url = writePermalink(new URL(window.location.href), tilingState);
+    const url = writePermalink(new URL(window.location.href), currentFrame());
     window.history.replaceState(window.history.state, '', url);
     try {
       await navigator.clipboard.writeText(url.href);
@@ -100,6 +106,35 @@ export default function Home() {
   const updateTilingState = (updates: Partial<TilingState>) => {
     setTilingState(prev => ({ ...prev, ...updates }));
   };
+
+  const currentFrame = (): TilingState => ({
+    ...tilingState,
+    motion: { ...tilingState.motion, phase: animationPhaseRef.current },
+  });
+
+  const updateMotion = (changes: Partial<MotionSettings>) => {
+    const phase = changes.phase ?? animationPhaseRef.current;
+    animationPhaseRef.current = phase;
+    setDisplayedPhase(phase);
+    setTilingState((prev) => ({ ...prev, motion: { ...prev.motion, phase, ...changes } }));
+    if ((changes.rotate === false && tilingState.motion.colors === 'off') ||
+        (changes.colors === 'off' && !tilingState.motion.rotate)) setPlaying(false);
+  };
+
+  const changePlaying = (next: boolean) => {
+    if (!next) updateMotion({});
+    setPlaying(next);
+  };
+
+  const handleAnimationError = useCallback((message: string) => {
+    setPlaying(false);
+    setDisplayedPhase(animationPhaseRef.current);
+    setTilingState((prev) => ({
+      ...prev,
+      motion: { ...prev.motion, phase: animationPhaseRef.current },
+    }));
+    toast({ variant: 'destructive', title: 'Animation paused', description: message });
+  }, []);
 
   const handleTilingSelect = (tiling: TilingType) => {
     updateTilingState({ currentTiling: tiling });
@@ -160,12 +195,13 @@ export default function Home() {
     if (!currentCanvas) return;
 
     const currentTilingDef = getTiling(tilingState.currentTiling);
+    const frame = currentFrame();
     const timestamp = new Date().toISOString().slice(0, 19).replace(/:/g, '-');
     const filename = `tessella-${currentTilingDef?.name || tilingState.currentTiling}-${timestamp}`;
 
     if (format === 'svg') {
       // For SVG export, create vector version
-      await exportAsSVG(filename, width, height, useCurrentCanvas);
+      await exportAsSVG(filename, width, height, useCurrentCanvas, frame);
     } else {
       // Create a new canvas at the specified dimensions
       const exportCanvas = document.createElement('canvas');
@@ -178,7 +214,7 @@ export default function Home() {
       if (useCurrentCanvas) {
         exportCtx.drawImage(currentCanvas, 0, 0);
       } else {
-        await renderTilingForExport(exportCtx, width, height);
+        await renderTilingForExport(exportCtx, width, height, frame);
       }
 
       // Download the image
@@ -190,34 +226,24 @@ export default function Home() {
     }
   };
 
-  const renderTilingForExport = async (ctx: CanvasRenderingContext2D, width: number, height: number) => {
+  const renderTilingForExport = async (ctx: CanvasRenderingContext2D, width: number, height: number, frame: TilingState) => {
     // Import the TilingRenderer class to render at custom dimensions
     const { TilingRenderer } = await import('@/lib/tiling-algorithms');
     const renderer = new TilingRenderer(ctx, width, height);
     renderer.renderTiling(
-      tilingState.currentTiling,
-      {
-        tileSize: tilingState.tileSize,
-        zoomLevel: tilingState.zoomLevel,
-        panX: tilingState.panX,
-        panY: tilingState.panY,
-        rotation: tilingState.rotation,
-        colorScheme: tilingState.colorScheme,
-        showGridLines: tilingState.showGridLines,
-        tileSpacing: tilingState.tileSpacing,
-        patternParams: tilingState.patternParams
-      }
+      frame.currentTiling,
+      frame
     );
   };
 
-  const exportAsSVG = async (filename: string, width: number, height: number, useCurrentCanvas: boolean) => {
+  const exportAsSVG = async (filename: string, width: number, height: number, useCurrentCanvas: boolean, frame: TilingState) => {
     const canvas = document.querySelector('canvas');
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const svgString = renderTilingSvg(tilingState.currentTiling, tilingState, width, height,
+    const svgString = renderTilingSvg(frame.currentTiling, frame, width, height,
       useCurrentCanvas ? rect.width : width,
       useCurrentCanvas ? rect.height : height,
-      useCurrentCanvas ? 0.75 : 0);
+      useCurrentCanvas && !frame.motion.rotate && frame.motion.colors === 'off' ? 0.75 : 0);
     const blob = new Blob([svgString], { type: 'image/svg+xml' });
     const link = document.createElement('a');
     link.download = `${filename}.svg`;
@@ -260,6 +286,10 @@ export default function Home() {
           onResetView={handleResetView}
           onRandomize={handleRandomize}
           onCopyLink={handleCopyLink}
+          playing={playing}
+          displayedPhase={displayedPhase}
+          onMotionChange={updateMotion}
+          onPlayingChange={changePlaying}
         />
       </div>
     </>
@@ -401,6 +431,10 @@ export default function Home() {
               tilingState={tilingState}
               onStateChange={updateTilingState}
               onCanvasStateChange={handleCanvasStateChange}
+              playing={playing}
+              animationPhaseRef={animationPhaseRef}
+              onAnimationPhase={setDisplayedPhase}
+              onAnimationError={handleAnimationError}
               isFullscreen={isFullscreen}
               fullscreenError={fullscreenError}
               onToggleFullscreen={handleFullscreen}

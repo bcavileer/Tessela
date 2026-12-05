@@ -77,6 +77,50 @@ try {
     info.images === 0 && info.stroke === 0 && info.errors === 0 && svg.includes('rotate(45)'),
   'SVG contains real polygons with requested dimensions and settings');
 
+  const creativeParams = new URLSearchParams({
+    format: 'svg', width: '300', height: '200', tiling: 'square', colorScheme: 'custom',
+    customPalette: JSON.stringify({ version: 1, colors: ['#ff0000', '#0000ff'], style: 'gradient', mapping: 'spatial', angle: 0, scale: 8 }),
+    motion: JSON.stringify({ version: 1, rotate: true, colors: 'sync', speed: 1, phase: 0.25 }),
+  });
+  const creativeResponse = await request(`/wallpaper?${creativeParams}`, '192.0.2.90');
+  const creativeSvg = await creativeResponse.text();
+  check(creativeResponse.ok && creativeSvg.includes('rotate(90)') && /fill="#[0-9a-f]{6}"/i.test(creativeSvg),
+    'wallpaper renders a custom palette and animation frame');
+  const creativePngParams = new URLSearchParams(creativeParams);
+  creativePngParams.set('format', 'png');
+  const creativePng = await request(`/wallpaper?${creativePngParams}`, '192.0.2.92');
+  const creativePngData = Buffer.from(await creativePng.arrayBuffer()).toString('base64');
+  const creativeMatch = await page.evaluate(async ({ svgText, pngData }) => {
+    const url = URL.createObjectURL(new Blob([svgText], { type: 'image/svg+xml' }));
+    try {
+      const pixels = async (src) => {
+        const image = new Image();
+        image.src = src;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const context = canvas.getContext('2d');
+        context.drawImage(image, 0, 0);
+        return context.getImageData(0, 0, image.width, image.height).data;
+      };
+      const expected = await pixels(url);
+      const actual = await pixels(`data:image/png;base64,${pngData}`);
+      let total = 0, matches = 0;
+      for (let i = 0; i < expected.length; i += 4 * 13) {
+        if ([0, 1, 2].every((offset) => Math.abs(expected[i + offset] - actual[i + offset]) < 20)) matches++;
+        total++;
+      }
+      return matches / total;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }, { svgText: creativeSvg, pngData: creativePngData });
+  check(creativePng.ok && creativeMatch > 0.9, 'custom animated PNG matches the Worker SVG');
+  creativeParams.set('customPalette', JSON.stringify({ version: 1, colors: ['red', '#0000ff'], style: 'gradient', mapping: 'spatial', angle: 0, scale: 8 }));
+  check((await request(`/wallpaper?${creativeParams}`, '192.0.2.91')).status === 400,
+    'wallpaper rejects invalid custom palette settings');
+
   for (const format of ['png', 'jpeg']) {
     const response = await request(`/wallpaper?format=${format}&width=300&height=200&tiling=square&rotation=45&tileSpacing=0.2&showGridLines=false`, '192.0.2.7');
     const bytes = Buffer.from(await response.arrayBuffer());

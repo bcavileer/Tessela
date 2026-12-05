@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useCanvas } from '@/hooks/use-canvas';
-import { TilingRenderer } from '@/lib/tiling-algorithms';
+import { renderRotation, SceneGeometry, TilingRenderer } from '@/lib/tiling-algorithms';
+import { nextAnimationFrameDeadline } from '@/lib/creative';
 import { TilingState, CanvasState } from '@/types/tiling';
 import { Button } from '@/components/ui/button';
 import { ZoomIn, ZoomOut, Maximize, Minimize } from 'lucide-react';
@@ -12,9 +13,13 @@ interface TilingCanvasProps {
   isFullscreen: boolean;
   fullscreenError: string | null;
   onToggleFullscreen: () => void;
+  playing: boolean;
+  animationPhaseRef: React.MutableRefObject<number>;
+  onAnimationPhase: (phase: number) => void;
+  onAnimationError: (message: string) => void;
 }
 
-export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange, isFullscreen, fullscreenError, onToggleFullscreen }: TilingCanvasProps) {
+export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange, isFullscreen, fullscreenError, onToggleFullscreen, playing, animationPhaseRef, onAnimationPhase, onAnimationError }: TilingCanvasProps) {
   const { canvasRef, containerRef, size } = useCanvas();
   const [canvasState, setCanvasState] = useState<CanvasState>({
     width: 0,
@@ -53,6 +58,7 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange, 
 
   // Initialize off-screen canvas for double buffering
   const BUFFER_PAD_RATIO = 0.75; // rendered margin on each side of the viewport
+  const bufferPadRatio = tilingState.motion.rotate || tilingState.motion.colors !== 'off' ? 0 : BUFFER_PAD_RATIO;
 
   const initOffscreenCanvas = useCallback(() => {
     const canvas = canvasRef.current;
@@ -64,12 +70,12 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange, 
     
     const offscreen = offscreenCanvasRef.current;
     // Offscreen canvas is larger than the viewport for pan range.
-    offscreen.width = Math.ceil(size.width * (1 + 2 * BUFFER_PAD_RATIO) * size.ratio);
-    offscreen.height = Math.ceil(size.height * (1 + 2 * BUFFER_PAD_RATIO) * size.ratio);
+    offscreen.width = canvas.width + 2 * Math.ceil(size.width * bufferPadRatio * size.ratio);
+    offscreen.height = canvas.height + 2 * Math.ceil(size.height * bufferPadRatio * size.ratio);
     const ctx = offscreen.getContext('2d');
     ctx?.setTransform(size.ratio, 0, 0, size.ratio, 0, 0);
     return ctx;
-  }, [canvasRef, size]);
+  }, [canvasRef, size, bufferPadRatio]);
 
   // Check if we need to re-render the offscreen buffer (non-pan changes)
   const needsBufferUpdate = useCallback(() => {
@@ -77,6 +83,8 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange, 
       tilingState.currentTiling,
       tilingState.zoomLevel,
       tilingState.colorScheme,
+      JSON.stringify(tilingState.customPalette),
+      JSON.stringify(tilingState.motion),
       tilingState.showGridLines,
       tilingState.tileSize,
       tilingState.rotation,
@@ -100,8 +108,8 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange, 
     setIsRenderingActive(true);
     
     const offscreen = offscreenCanvasRef.current;
-    const padX = (offscreen.width / size.ratio - size.width) / 2;
-    const padY = (offscreen.height / size.ratio - size.height) / 2;
+    const padX = (offscreen.width - canvas.width) / (2 * size.ratio);
+    const padY = (offscreen.height - canvas.height) / (2 * size.ratio);
     const renderer = new TilingRenderer(
       offscreenCtx,
       size.width,
@@ -115,6 +123,8 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange, 
       panX: tilingState.panX,
       panY: tilingState.panY,
       colorScheme: tilingState.colorScheme,
+      customPalette: tilingState.customPalette,
+      motion: tilingState.motion,
       showGridLines: tilingState.showGridLines,
       tileSize: tilingState.tileSize,
       rotation: tilingState.rotation,
@@ -164,13 +174,13 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange, 
     // World pan delta since the buffer was rendered → screen pixels.
     const dwx = tilingState.panX - lastPanState.current.panX;
     const dwy = tilingState.panY - lastPanState.current.panY;
-    const theta = (tilingState.rotation * Math.PI) / 180;
+    const theta = (renderRotation(tilingState) * Math.PI) / 180;
     const z = tilingState.zoomLevel;
     const dx = (dwx * Math.cos(theta) - dwy * Math.sin(theta)) * z;
     const dy = (dwx * Math.sin(theta) + dwy * Math.cos(theta)) * z;
     
-    const padX = (offscreen.width / size.ratio - size.width) / 2;
-    const padY = (offscreen.height / size.ratio - size.height) / 2;
+    const padX = (offscreen.width - canvas.width) / (2 * size.ratio);
+    const padY = (offscreen.height - canvas.height) / (2 * size.ratio);
     const sourceX = padX - dx;
     const sourceY = padY - dy;
 
@@ -194,7 +204,7 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange, 
     
     blitCount.current++;
     return true;
-  }, [tilingState.panX, tilingState.panY, tilingState.rotation, tilingState.zoomLevel, canvasRef, size]);
+  }, [tilingState, canvasRef, size]);
 
   // Set canvas to idle state after a delay
   const setIdleState = useCallback(() => {
@@ -260,8 +270,8 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange, 
   }, []);
 
   useEffect(() => {
-    triggerRender();
-  }, [tilingState, triggerRender]);
+    if (!playing) triggerRender();
+  }, [tilingState, triggerRender, playing]);
 
   useEffect(() => {
     if (!size.width || !size.height) return;
@@ -271,7 +281,113 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange, 
       triggerRenderRef.current();
     });
     return () => cancelAnimationFrame(frame);
-  }, [size]);
+  }, [size, bufferPadRatio]);
+
+  useEffect(() => {
+    if (!playing || !size.width || !size.height) return;
+    let frame = 0;
+    let disposed = false;
+    let previousTime: number | null = null;
+    let nextDraw: number | null = null;
+    let frameInterval = 1000 / 30;
+    let slowFrames = 0;
+    let heavyFrames = 0;
+    let lastPhaseUpdate = 0;
+    let lastStatsUpdate = 0;
+    let frameCount = 0;
+    let renderer: TilingRenderer | undefined;
+    let scene: SceneGeometry[] | undefined;
+
+    const draw = (time: number) => {
+      if (disposed || document.hidden) return;
+      if (previousTime === null) previousTime = time;
+      const deadline = nextAnimationFrameDeadline(time, nextDraw ?? time, frameInterval);
+      if (deadline === null) {
+        frame = requestAnimationFrame(draw);
+        return;
+      }
+      const elapsed = time - previousTime;
+      previousTime = time;
+      nextDraw = deadline;
+      const phase = (animationPhaseRef.current + elapsed * tilingState.motion.speed / 12000) % 1;
+      const options = { ...tilingState, motion: { ...tilingState.motion, phase } };
+      try {
+        if (!renderer) {
+          const padX = size.width * bufferPadRatio;
+          const padY = size.height * bufferPadRatio;
+          const area = options.motion.rotate
+            ? 4 * (Math.hypot(size.width / 2 + padX, size.height / 2 + padY) / options.zoomLevel) ** 2
+            : ((size.width + 2 * padX) * (size.height + 2 * padY)) / options.zoomLevel ** 2;
+          const detail = options.currentTiling === 'penrose'
+            ? 2.5 * Math.pow((1 + Math.sqrt(5)) / 2, 2 * ((options.patternParams.iterations ?? 4) - 4))
+            : options.currentTiling === 'ammann-beenker' ? 3 : 2;
+          if (area / options.tileSize ** 2 * detail > 12000) {
+            onAnimationError('This view is too detailed to animate safely. Zoom in, increase tile size, or lower pattern detail.');
+            return;
+          }
+          const ctx = initOffscreenCanvas();
+          const offscreen = offscreenCanvasRef.current;
+          const canvas = canvasRef.current;
+          if (!ctx || !offscreen || !canvas) throw new Error('The animation canvas is unavailable.');
+          renderer = new TilingRenderer(ctx, size.width, size.height,
+            (offscreen.width - canvas.width) / (2 * size.ratio),
+            (offscreen.height - canvas.height) / (2 * size.ratio));
+          scene = renderer.prepareGeometry(options.currentTiling, options);
+          if (scene.length > 12000) {
+            onAnimationError('This view contains too many tiles to animate safely. Zoom in, increase tile size, or lower pattern detail.');
+            return;
+          }
+        }
+        if (!scene) throw new Error('The animation geometry is unavailable.');
+        const result = renderer.renderGeometry(scene, options);
+        lastPanState.current = { panX: options.panX, panY: options.panY, zoomLevel: options.zoomLevel };
+        if (!blitToScreen()) throw new Error('The animation frame could not be displayed.');
+        animationPhaseRef.current = phase;
+        if (time - lastPhaseUpdate >= 250) {
+          onAnimationPhase(phase);
+          lastPhaseUpdate = time;
+        }
+        frameCount++;
+        if (isIdleTimeoutRef.current) clearTimeout(isIdleTimeoutRef.current);
+        if (time - lastStatsUpdate >= 1000) {
+          setCanvasState((prev) => ({
+            ...prev, tileCount: result.tileCount, renderTime: result.renderTime,
+            fps: frameCount, width: canvasRef.current?.width || 0, height: canvasRef.current?.height || 0,
+          }));
+          frameCount = 0;
+          lastStatsUpdate = time;
+        }
+        heavyFrames = result.renderTime > 25 ? heavyFrames + 1 : 0;
+        if (heavyFrames >= 3 && frameInterval < 50) {
+          frameInterval = 50;
+          nextDraw = time + frameInterval;
+        }
+        slowFrames = result.renderTime > 50 ? slowFrames + 1 : 0;
+        if (slowFrames >= 3) {
+          onAnimationError('Frames are taking too long to render. Zoom in, increase tile size, or lower pattern detail.');
+          return;
+        }
+      } catch (error) {
+        onAnimationError(error instanceof Error ? error.message : 'Animation rendering failed.');
+        return;
+      }
+      frame = requestAnimationFrame(draw);
+    };
+
+    const onVisibilityChange = () => {
+      previousTime = null;
+      nextDraw = null;
+      if (document.hidden) cancelAnimationFrame(frame);
+      else if (!disposed) frame = requestAnimationFrame(draw);
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    if (!document.hidden) frame = requestAnimationFrame(draw);
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(frame);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [playing, tilingState, size, bufferPadRatio, initOffscreenCanvas, blitToScreen, canvasRef, animationPhaseRef, onAnimationPhase, onAnimationError]);
 
   // Notify parent of canvas state changes
   useEffect(() => {
@@ -284,14 +400,14 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange, 
   // (inverse of the renderer's rotate+zoom transform).
   const screenDeltaToWorld = useCallback(
     (dx: number, dy: number) => {
-      const theta = (-tilingState.rotation * Math.PI) / 180;
+      const theta = (-renderRotation({ ...tilingState, motion: { ...tilingState.motion, phase: animationPhaseRef.current } }) * Math.PI) / 180;
       const z = tilingState.zoomLevel;
       return {
         x: (dx * Math.cos(theta) - dy * Math.sin(theta)) / z,
         y: (dx * Math.sin(theta) + dy * Math.cos(theta)) / z,
       };
     },
-    [tilingState.rotation, tilingState.zoomLevel]
+    [tilingState, animationPhaseRef]
   );
 
   const handleMouseDown = (e: React.MouseEvent) => {
