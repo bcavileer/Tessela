@@ -1,15 +1,20 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, Router } from "wouter";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import Home from "@/pages/home";
 import NotFound from "@/pages/not-found";
 
-function Router() {
+// Support sub-path deploys (e.g. GitHub Pages at /Tessela/).
+const routerBase = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+function AppRouter() {
   return (
-    <Switch>
-      <Route path="/" component={Home} />
-      <Route component={NotFound} />
-    </Switch>
+    <Router base={routerBase}>
+      <Switch>
+        <Route path="/" component={Home} />
+        <Route component={NotFound} />
+      </Switch>
+    </Router>
   );
 }
 
@@ -17,7 +22,7 @@ function App() {
   return (
     <TooltipProvider>
       <Toaster />
-      <Router />
+      <AppRouter />
     </TooltipProvider>
   );
 }

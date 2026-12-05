@@ -2,22 +2,15 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";
 
-// Register Service Worker for PWA functionality with forced update
+// Register Service Worker for PWA functionality
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
-      // Clear all caches first
-      const cacheNames = await caches.keys();
-      await Promise.all(
-        cacheNames.map(cacheName => caches.delete(cacheName))
+      // BASE_URL makes this work at the root and under a sub-path deploy.
+      const registration = await navigator.serviceWorker.register(
+        `${import.meta.env.BASE_URL}sw.js`
       );
-      console.log('Tessella: Cleared all caches');
-      
-      // Register service worker with immediate activation
-      const registration = await navigator.serviceWorker.register('/sw.js');
       console.log('Tessella: Service Worker registered successfully');
-      
-      // Force immediate update
       await registration.update();
     } catch (error) {
       console.log('Tessella: Service Worker registration failed:', error);

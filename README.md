@@ -61,3 +61,16 @@ Tile generation is decoupled from rendering. A tiling is a pure function
    verify correctness numerically.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the full design notes.
+
+## Deployment
+
+Pushes to `main` run CI (typecheck + geometry tests) and deploy to GitHub
+Pages automatically via [.github/workflows/ci.yml](.github/workflows/ci.yml).
+The site is fully static — no server required.
+
+To build for a sub-path host manually:
+
+```bash
+BASE_PATH=/Tessela/ npm run build   # output in dist/public
+```
+
