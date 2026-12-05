@@ -4,7 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import Home from "@/pages/home";
 import NotFound from "@/pages/not-found";
 
-// Support sub-path deploys (e.g. GitHub Pages at /Tessela/).
+// Support sub-path deploys (e.g. GitHub Pages at /Tessella/).
 const routerBase = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 function AppRouter() {

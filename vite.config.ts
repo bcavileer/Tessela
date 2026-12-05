@@ -4,7 +4,7 @@ import path from "path";
 
 export default defineConfig({
   plugins: [react()],
-  // Set BASE_PATH for sub-path deploys (e.g. GitHub Pages: /Tessela/).
+  // Set BASE_PATH for sub-path deploys (e.g. GitHub Pages: /Tessella/).
   base: process.env.BASE_PATH || "/",
   resolve: {
     alias: {

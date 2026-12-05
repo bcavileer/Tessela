@@ -24,8 +24,8 @@ describe('permalinks', () => {
         snubChirality: 'left' as const,
       },
     };
-    const url = writePermalink(new URL('https://example.com/Tessela/?other=keep#section'), state);
-    expect(url.pathname).toBe('/Tessela/');
+    const url = writePermalink(new URL('https://example.com/Tessella/?other=keep#section'), state);
+    expect(url.pathname).toBe('/Tessella/');
     expect(url.searchParams.get('other')).toBe('keep');
     expect(url.hash).toBe('#section');
     expect(readPermalink(url.search)).toEqual({ state, invalid: [] });

@@ -130,10 +130,9 @@ The site is fully static — no server required.
 To build for a sub-path host manually:
 
 ```bash
-BASE_PATH=/Tessela/ npm run build   # output in dist/public
+BASE_PATH=/Tessella/ npm run build   # output in dist/public
 ```
 
-The project name is **Tessella**. The `/Tessela/` base path currently matches
-the GitHub repository's spelling; change it only when the repository or Pages
-hosting changes.
+The `/Tessella/` base path matches the GitHub repository name. A custom-domain
+deployment at the domain root will instead use `/`.
 
