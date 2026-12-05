@@ -1,4 +1,4 @@
-import { TilingState, ColorScheme, MotionSettings } from '@/types/tiling';
+import { TilingState, ColorScheme, MotionSettings, AnimationPhases } from '@/types/tiling';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
@@ -26,7 +26,7 @@ interface TilingControlsProps {
   onRandomize: () => void;
   onCopyLink: () => void;
   playing: boolean;
-  displayedPhase: number;
+  displayedPhase: AnimationPhases;
   onMotionChange: (changes: Partial<MotionSettings>) => void;
   onPlayingChange: (playing: boolean) => void;
 }
@@ -76,6 +76,72 @@ export function TilingControls({
   return (
     <div className="px-3 pb-3">
       <Accordion type="multiple" defaultValue={["view-controls", "appearance", "actions"]} className="w-full space-y-1">
+        <AccordionItem value="view-controls" className="border border-gray-200 rounded-lg">
+          <AccordionTrigger className="px-3 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:no-underline">
+            View
+          </AccordionTrigger>
+          <AccordionContent className="px-3 pb-3">
+            <div className="space-y-4">
+              <div>
+                <Label className="block text-sm font-medium text-gray-900 mb-2">Zoom Level</Label>
+                <div className="flex items-center space-x-3">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleZoomOut}
+                    className="p-2 h-8 w-8"
+                    aria-label="Zoom out"
+                  >
+                    <Minus className="h-3 w-3" />
+                  </Button>
+                  <div className="flex-1">
+                    <Slider
+                      value={[tilingState.zoomLevel]}
+                      onValueChange={handleZoomChange}
+                      min={0.1}
+                      max={5}
+                      step={0.1}
+                      className="w-full"
+                      aria-label="Zoom Level"
+                    />
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleZoomIn}
+                    className="p-2 h-8 w-8"
+                    aria-label="Zoom in"
+                  >
+                    <Plus className="h-3 w-3" />
+                  </Button>
+                </div>
+                <div className="text-xs text-gray-500 mt-1">
+                  Current: {Math.round(tilingState.zoomLevel * 100)}%
+                </div>
+              </div>
+              <div>
+                <Label className="block text-sm font-medium text-gray-900 mb-2">Rotation</Label>
+                <Slider
+                  value={[tilingState.rotation]}
+                  onValueChange={handleRotationChange}
+                  min={0}
+                  max={360}
+                  step={15}
+                  className="w-full"
+                  aria-label="Rotation"
+                />
+                <div className="text-xs text-gray-500 mt-1">
+                  Angle: {tilingState.rotation}°
+                </div>
+              </div>
+              <Button onClick={onResetView} variant="outline" className="w-full h-auto min-h-10 flex-wrap whitespace-normal py-2">
+                <RotateCcw className="h-4 w-4 mr-2" />
+                Reset View
+              </Button>
+            </div>
+          </AccordionContent>
+        </AccordionItem>
+
         {/* Appearance Section */}
         <AccordionItem value="appearance" className="border border-gray-200 rounded-lg">
           <AccordionTrigger className="px-3 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:no-underline">
@@ -156,78 +222,12 @@ export function TilingControls({
           </AccordionContent>
         </AccordionItem>
 
-        <AccordionItem value="view-controls" className="border border-gray-200 rounded-lg">
-          <AccordionTrigger className="px-3 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:no-underline">
-            View
-          </AccordionTrigger>
-          <AccordionContent className="px-3 pb-3">
-            <div className="space-y-4">
-              <div>
-                <Label className="block text-sm font-medium text-gray-900 mb-2">Zoom Level</Label>
-                <div className="flex items-center space-x-3">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleZoomOut}
-                    className="p-2 h-8 w-8"
-                    aria-label="Zoom out"
-                  >
-                    <Minus className="h-3 w-3" />
-                  </Button>
-                  <div className="flex-1">
-                    <Slider
-                      value={[tilingState.zoomLevel]}
-                      onValueChange={handleZoomChange}
-                      min={0.1}
-                      max={5}
-                      step={0.1}
-                      className="w-full"
-                      aria-label="Zoom Level"
-                    />
-                  </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleZoomIn}
-                    className="p-2 h-8 w-8"
-                    aria-label="Zoom in"
-                  >
-                    <Plus className="h-3 w-3" />
-                  </Button>
-                </div>
-                <div className="text-xs text-gray-500 mt-1">
-                  Current: {Math.round(tilingState.zoomLevel * 100)}%
-                </div>
-              </div>
-              <div>
-                <Label className="block text-sm font-medium text-gray-900 mb-2">Rotation</Label>
-                <Slider
-                  value={[tilingState.rotation]}
-                  onValueChange={handleRotationChange}
-                  min={0}
-                  max={360}
-                  step={15}
-                  className="w-full"
-                  aria-label="Rotation"
-                />
-                <div className="text-xs text-gray-500 mt-1">
-                  Angle: {tilingState.rotation}°
-                </div>
-              </div>
-              <Button onClick={onResetView} variant="outline" className="w-full h-auto min-h-10 flex-wrap whitespace-normal py-2">
-                <RotateCcw className="h-4 w-4 mr-2" />
-                Reset View
-              </Button>
-            </div>
-          </AccordionContent>
-        </AccordionItem>
-
         <AccordionItem value="animation" className="border border-gray-200 rounded-lg">
           <AccordionTrigger className="px-3 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:no-underline">
             Animation
           </AccordionTrigger>
           <AccordionContent className="px-3 pb-3">
-            <AnimationControls motion={{ ...tilingState.motion, phase: displayedPhase }} playing={playing} onChange={onMotionChange} onPlayingChange={onPlayingChange} />
+            <AnimationControls motion={{ ...tilingState.motion, ...displayedPhase }} playing={playing} onChange={onMotionChange} onPlayingChange={onPlayingChange} />
           </AccordionContent>
         </AccordionItem>
 

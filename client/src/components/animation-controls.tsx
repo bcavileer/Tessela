@@ -17,41 +17,78 @@ interface AnimationControlsProps {
   onPlayingChange: (playing: boolean) => void;
 }
 
+function SpeedControl({ name, cycle, speed, onChange }: { name: string; cycle: string; speed: number; onChange: (speed: number) => void }) {
+  const speedPosition = Math.round(SPEED_STEPS * Math.log(speed / MIN_ANIMATION_SPEED) / Math.log(SPEED_RATIO));
+  const duration = formatRotationTime(speed);
+  return (
+    <div>
+      <div className="mb-2 flex flex-wrap items-baseline gap-x-2 text-sm">
+        <Label>Speed: {speed}×</Label>
+        <span className="text-gray-500">1 {cycle} in {duration}</span>
+      </div>
+      <Slider aria-label={name} aria-valuetext={`${speed} times; 1 ${cycle} in ${duration}`}
+        min={0} max={SPEED_STEPS} step={1} value={[speedPosition]}
+        onValueChange={([position]) => onChange(
+          Number((MIN_ANIMATION_SPEED * SPEED_RATIO ** (position / SPEED_STEPS)).toPrecision(4)),
+        )} />
+    </div>
+  );
+}
+
+function PhaseControl({ name, phase, onChange }: { name: string; phase: number; onChange: (phase: number) => void }) {
+  return (
+    <div>
+      <Label className="mb-2 block text-sm">Phase: {Math.round(phase * 100)}%</Label>
+      <Slider aria-label={name} min={0} max={1} step={0.01} value={[phase]} onValueChange={([value]) => onChange(value)} />
+    </div>
+  );
+}
+
 export function AnimationControls({ motion, playing, onChange, onPlayingChange }: AnimationControlsProps) {
-  const speedPosition = Math.round(SPEED_STEPS * Math.log(motion.speed / MIN_ANIMATION_SPEED) / Math.log(SPEED_RATIO));
-  const rotationTime = formatRotationTime(motion.speed);
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">
-        <Checkbox id="animate-rotation" checked={motion.rotate} onCheckedChange={(checked) => onChange({ rotate: checked === true })} />
-        <Label htmlFor="animate-rotation" className="cursor-pointer">Rotate pattern</Label>
+        <Checkbox id="link-animation" checked={motion.linked} onCheckedChange={(checked) => onChange({ linked: checked === true })} />
+        <Label htmlFor="link-animation" className="cursor-pointer">Link rotation and color timing</Label>
       </div>
-      <div>
-        <Label className="mb-2 block text-sm">Color animation</Label>
-        <Select value={motion.colors} onValueChange={(colors: MotionSettings['colors']) => onChange({ colors })}>
-          <SelectTrigger aria-label="Color animation" className="h-auto min-h-10 px-[8px] [&>span]:min-w-0 [&>span]:line-clamp-none [&>span]:break-words [&>span]:text-left [&>svg]:shrink-0"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="off">Off</SelectItem>
-            <SelectItem value="sync">Synchronized</SelectItem>
-            <SelectItem value="staggered">Fiber-optic</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-      <div>
-        <div className="mb-2 flex flex-wrap items-baseline gap-x-2 text-sm">
-          <Label>Speed: {motion.speed}×</Label>
-          <span className="text-gray-500">1 rotation in {rotationTime}</span>
+      <p className="text-xs text-gray-500">Linking aligns color timing with rotation.</p>
+      <div className="space-y-3">
+        <div className="flex items-center gap-2">
+          <Checkbox id="animate-rotation" checked={motion.rotate} onCheckedChange={(checked) => onChange({ rotate: checked === true })} />
+          <Label htmlFor="animate-rotation" className="cursor-pointer">Rotate pattern</Label>
         </div>
-        <Slider aria-label="Animation speed" aria-valuetext={`${motion.speed} times; 1 rotation in ${rotationTime}`}
-          min={0} max={SPEED_STEPS} step={1} value={[speedPosition]}
-          onValueChange={([position]) => onChange({
-            speed: Number((MIN_ANIMATION_SPEED * SPEED_RATIO ** (position / SPEED_STEPS)).toPrecision(4)),
-          })} />
+        {!motion.linked && (
+          <>
+            <SpeedControl name="Rotation speed" cycle="rotation" speed={motion.rotationSpeed} onChange={(rotationSpeed) => onChange({ rotationSpeed })} />
+            <PhaseControl name="Rotation phase" phase={motion.rotationPhase} onChange={(rotationPhase) => onChange({ rotationPhase })} />
+          </>
+        )}
       </div>
-      <div>
-        <Label className="mb-2 block text-sm">Phase: {Math.round(motion.phase * 100)}%</Label>
-        <Slider aria-label="Animation phase" min={0} max={1} step={0.01} value={[motion.phase]} onValueChange={([phase]) => onChange({ phase })} />
+      <div className="space-y-3">
+        <div>
+          <Label className="mb-2 block text-sm">Color animation</Label>
+          <Select value={motion.colors} onValueChange={(colors: MotionSettings['colors']) => onChange({ colors })}>
+            <SelectTrigger aria-label="Color animation" className="h-auto min-h-10 px-[8px] [&>span]:min-w-0 [&>span]:line-clamp-none [&>span]:break-words [&>span]:text-left [&>svg]:shrink-0"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="off">Off</SelectItem>
+              <SelectItem value="sync">Synchronized</SelectItem>
+              <SelectItem value="staggered">Fiber-optic</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        {!motion.linked && (
+          <>
+            <SpeedControl name="Color speed" cycle="color cycle" speed={motion.colorSpeed} onChange={(colorSpeed) => onChange({ colorSpeed })} />
+            <PhaseControl name="Color phase" phase={motion.colorPhase} onChange={(colorPhase) => onChange({ colorPhase })} />
+          </>
+        )}
       </div>
+      {motion.linked && (
+        <div className="space-y-3">
+          <SpeedControl name="Animation speed" cycle="rotation" speed={motion.rotationSpeed} onChange={(rotationSpeed) => onChange({ rotationSpeed })} />
+          <PhaseControl name="Animation phase" phase={motion.rotationPhase} onChange={(rotationPhase) => onChange({ rotationPhase })} />
+        </div>
+      )}
       <Button type="button" className="w-full" variant="outline"
         disabled={!motion.rotate && motion.colors === 'off'} onClick={() => onPlayingChange(!playing)}>
         {playing ? <Pause className="mr-2 h-4 w-4" /> : <Play className="mr-2 h-4 w-4" />}

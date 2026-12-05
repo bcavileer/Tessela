@@ -6,7 +6,7 @@ import { PatternControls } from '@/components/pattern-controls';
 import { TilingAbout } from '@/components/tiling-about';
 import { TilingInspector } from '@/components/tiling-inspector';
 import { PWAInstallPrompt } from '@/components/pwa-install-prompt';
-import { TilingState, TilingType, CanvasState, MotionSettings } from '@/types/tiling';
+import { TilingState, TilingType, CanvasState, MotionSettings, AnimationPhases } from '@/types/tiling';
 import { Button } from '@/components/ui/button';
 import * as Dialog from '@radix-ui/react-dialog';
 import { MousePointer, Maximize, Menu, X } from 'lucide-react';
@@ -32,8 +32,11 @@ export default function Home() {
   const [initialLink] = useState(() => readPermalink(window.location.search));
   const [tilingState, setTilingState] = useState<TilingState>(initialLink.state);
   const [playing, setPlaying] = useState(false);
-  const animationPhaseRef = useRef(initialLink.state.motion.phase);
-  const [displayedPhase, setDisplayedPhase] = useState(initialLink.state.motion.phase);
+  const animationPhaseRef = useRef<AnimationPhases>({
+    rotationPhase: initialLink.state.motion.rotationPhase,
+    colorPhase: initialLink.state.motion.colorPhase,
+  });
+  const [displayedPhase, setDisplayedPhase] = useState<AnimationPhases>(animationPhaseRef.current);
   const [canvasState, setCanvasState] = useState<CanvasState>({
     width: 0,
     height: 0,
@@ -76,8 +79,11 @@ export default function Home() {
       const link = readPermalink(window.location.search);
       warnInvalidLink(link.invalid);
       setPlaying(false);
-      animationPhaseRef.current = link.state.motion.phase;
-      setDisplayedPhase(link.state.motion.phase);
+      animationPhaseRef.current = {
+        rotationPhase: link.state.motion.rotationPhase,
+        colorPhase: link.state.motion.colorPhase,
+      };
+      setDisplayedPhase(animationPhaseRef.current);
       setTilingState(link.state);
     };
     window.addEventListener('popstate', handlePopState);
@@ -109,14 +115,18 @@ export default function Home() {
 
   const currentFrame = (): TilingState => ({
     ...tilingState,
-    motion: { ...tilingState.motion, phase: animationPhaseRef.current },
+    motion: { ...tilingState.motion, ...animationPhaseRef.current },
   });
 
   const updateMotion = (changes: Partial<MotionSettings>) => {
-    const phase = changes.phase ?? animationPhaseRef.current;
-    animationPhaseRef.current = phase;
-    setDisplayedPhase(phase);
-    setTilingState((prev) => ({ ...prev, motion: { ...prev.motion, phase, ...changes } }));
+    const motion = { ...tilingState.motion, ...animationPhaseRef.current, ...changes };
+    if (motion.linked) {
+      motion.colorSpeed = motion.rotationSpeed;
+      motion.colorPhase = motion.rotationPhase;
+    }
+    animationPhaseRef.current = { rotationPhase: motion.rotationPhase, colorPhase: motion.colorPhase };
+    setDisplayedPhase(animationPhaseRef.current);
+    setTilingState((prev) => ({ ...prev, motion }));
     if ((changes.rotate === false && tilingState.motion.colors === 'off') ||
         (changes.colors === 'off' && !tilingState.motion.rotate)) setPlaying(false);
   };
@@ -131,7 +141,7 @@ export default function Home() {
     setDisplayedPhase(animationPhaseRef.current);
     setTilingState((prev) => ({
       ...prev,
-      motion: { ...prev.motion, phase: animationPhaseRef.current },
+      motion: { ...prev.motion, ...animationPhaseRef.current },
     }));
     toast({ variant: 'destructive', title: 'Animation paused', description: message });
   }, []);

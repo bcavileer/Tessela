@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useCanvas } from '@/hooks/use-canvas';
 import { renderRotation, SceneGeometry, TilingRenderer } from '@/lib/tiling-algorithms';
-import { ANIMATION_CYCLE_SECONDS, nextAnimationFrameDeadline } from '@/lib/creative';
-import { TilingState, CanvasState } from '@/types/tiling';
+import { advanceAnimationPhases, nextAnimationFrameDeadline } from '@/lib/creative';
+import { AnimationPhases, TilingState, CanvasState } from '@/types/tiling';
 import { Button } from '@/components/ui/button';
 import { ZoomIn, ZoomOut, Maximize, Minimize } from 'lucide-react';
 
@@ -14,8 +14,8 @@ interface TilingCanvasProps {
   fullscreenError: string | null;
   onToggleFullscreen: () => void;
   playing: boolean;
-  animationPhaseRef: React.MutableRefObject<number>;
-  onAnimationPhase: (phase: number) => void;
+  animationPhaseRef: React.MutableRefObject<AnimationPhases>;
+  onAnimationPhase: (phases: AnimationPhases) => void;
   onAnimationError: (message: string) => void;
 }
 
@@ -309,8 +309,8 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange, 
       const elapsed = time - previousTime;
       previousTime = time;
       nextDraw = deadline;
-      const phase = (animationPhaseRef.current + elapsed * tilingState.motion.speed / (ANIMATION_CYCLE_SECONDS * 1000)) % 1;
-      const options = { ...tilingState, motion: { ...tilingState.motion, phase } };
+      const phases = advanceAnimationPhases(animationPhaseRef.current, tilingState.motion, elapsed);
+      const options = { ...tilingState, motion: { ...tilingState.motion, ...phases } };
       try {
         if (!renderer) {
           const padX = size.width * bufferPadRatio;
@@ -342,9 +342,9 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange, 
         const result = renderer.renderGeometry(scene, options);
         lastPanState.current = { panX: options.panX, panY: options.panY, zoomLevel: options.zoomLevel };
         if (!blitToScreen()) throw new Error('The animation frame could not be displayed.');
-        animationPhaseRef.current = phase;
+        animationPhaseRef.current = phases;
         if (time - lastPhaseUpdate >= 250) {
-          onAnimationPhase(phase);
+          onAnimationPhase(phases);
           lastPhaseUpdate = time;
         }
         frameCount++;
@@ -400,7 +400,7 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange, 
   // (inverse of the renderer's rotate+zoom transform).
   const screenDeltaToWorld = useCallback(
     (dx: number, dy: number) => {
-      const theta = (-renderRotation({ ...tilingState, motion: { ...tilingState.motion, phase: animationPhaseRef.current } }) * Math.PI) / 180;
+      const theta = (-renderRotation({ ...tilingState, motion: { ...tilingState.motion, ...animationPhaseRef.current } }) * Math.PI) / 180;
       const z = tilingState.zoomLevel;
       return {
         x: (dx * Math.cos(theta) - dy * Math.sin(theta)) / z,

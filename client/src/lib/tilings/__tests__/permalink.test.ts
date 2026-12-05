@@ -51,18 +51,31 @@ describe('permalinks', () => {
       ...INITIAL_STATE,
       colorScheme: 'custom' as const,
       customPalette: { ...INITIAL_STATE.customPalette, colors: ['#112233', '#abcdef'], style: 'gradient' as const, mapping: 'spatial' as const },
-      motion: { ...INITIAL_STATE.motion, rotate: true, colors: 'staggered' as const, phase: 0.25, speed: 2 },
+      motion: { ...INITIAL_STATE.motion, rotate: true, colors: 'staggered' as const,
+        rotationPhase: 0.25, colorPhase: 0.5, rotationSpeed: 2, colorSpeed: 0.1 },
     };
     const url = writePermalink(new URL('https://example.com/'), state);
     expect(readPermalink(url.search)).toEqual({ state, invalid: [] });
   });
 
   it('round-trips very slow animation and rejects speeds below the minimum', () => {
-    const state = { ...INITIAL_STATE, motion: { ...INITIAL_STATE.motion, speed: 0.0001 } };
+    const state = { ...INITIAL_STATE, motion: { ...INITIAL_STATE.motion, rotationSpeed: 0.0001 } };
     const url = writePermalink(new URL('https://example.com/'), state);
     expect(readPermalink(url.search)).toEqual({ state, invalid: [] });
-    const invalid = new URLSearchParams({ motion: JSON.stringify({ ...state.motion, speed: 0.00009 }) });
+    const invalid = new URLSearchParams({ motion: JSON.stringify({ ...state.motion, rotationSpeed: 0.00009 }) });
     expect(readPermalink(invalid.toString()).invalid).toEqual(['motion']);
+  });
+
+  it('restores legacy shared timing and rejects inconsistent linked timing', () => {
+    const legacy = { version: 1, rotate: true, colors: 'sync', speed: 0.1, phase: 0.25 };
+    const result = readPermalink(new URLSearchParams({ motion: JSON.stringify(legacy) }).toString());
+    expect(result.invalid).toEqual([]);
+    expect(result.state.motion).toEqual({
+      version: 2, rotate: true, colors: 'sync', linked: true,
+      rotationSpeed: 0.1, colorSpeed: 0.1, rotationPhase: 0.25, colorPhase: 0.25,
+    });
+    const inconsistent = { ...result.state.motion, colorPhase: 0.5 };
+    expect(readPermalink(new URLSearchParams({ motion: JSON.stringify(inconsistent) }).toString()).invalid).toEqual(['motion']);
   });
 
   it('rejects invalid and oversized custom settings without losing valid settings', () => {
@@ -76,7 +89,7 @@ describe('permalinks', () => {
     expect(result.invalid).toEqual(['customPalette', 'motion']);
     expect(result.state.customPalette).toEqual(INITIAL_STATE.customPalette);
     expect(result.state.zoomLevel).toBe(2);
-    const unknownVersion = new URLSearchParams({ motion: JSON.stringify({ ...INITIAL_STATE.motion, version: 2 }) });
+    const unknownVersion = new URLSearchParams({ motion: JSON.stringify({ ...INITIAL_STATE.motion, version: 3 }) });
     expect(readPermalink(unknownVersion.toString()).invalid).toEqual(['motion']);
   });
 });

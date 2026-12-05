@@ -1,4 +1,4 @@
-import { CustomPalette, MotionSettings, Point, Tile } from '@/types/tiling';
+import { AnimationPhases, CustomPalette, LegacyMotionSettings, MotionSettings, Point, Tile } from '@/types/tiling';
 
 export const MIN_ANIMATION_SPEED = 0.0001;
 export const MAX_ANIMATION_SPEED = 3;
@@ -14,12 +14,23 @@ export const DEFAULT_PALETTE: CustomPalette = {
 };
 
 export const DEFAULT_MOTION: MotionSettings = {
-  version: 1,
+  version: 2,
   rotate: false,
   colors: 'off',
-  speed: 1,
-  phase: 0,
+  linked: false,
+  rotationSpeed: 1,
+  colorSpeed: 1,
+  rotationPhase: 0,
+  colorPhase: 0,
 };
+
+export function advanceAnimationPhases(phases: AnimationPhases, motion: MotionSettings, elapsedMs: number): AnimationPhases {
+  const elapsed = elapsedMs / (ANIMATION_CYCLE_SECONDS * 1000);
+  return {
+    rotationPhase: (phases.rotationPhase + elapsed * motion.rotationSpeed) % 1,
+    colorPhase: (phases.colorPhase + elapsed * motion.colorSpeed) % 1,
+  };
+}
 
 export function nextAnimationFrameDeadline(time: number, deadline: number, interval: number): number | null {
   // Display timestamps can land just short of an ideal fractional-frame deadline.
@@ -57,13 +68,36 @@ export function isCustomPalette(value: unknown): value is CustomPalette {
     typeof value.scale === 'number' && Number.isFinite(value.scale) && value.scale >= 1 && value.scale <= 100;
 }
 
-export function isMotionSettings(value: unknown): value is MotionSettings {
-  return isRecord(value) && hasKeys(value, ['version', 'rotate', 'colors', 'speed', 'phase']) &&
-    value.version === 1 && typeof value.rotate === 'boolean' &&
-    (value.colors === 'off' || value.colors === 'sync' || value.colors === 'staggered') &&
-    typeof value.speed === 'number' && Number.isFinite(value.speed) &&
-    value.speed >= MIN_ANIMATION_SPEED && value.speed <= MAX_ANIMATION_SPEED &&
-    typeof value.phase === 'number' && Number.isFinite(value.phase) && value.phase >= 0 && value.phase <= 1;
+function isSpeed(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) &&
+    value >= MIN_ANIMATION_SPEED && value <= MAX_ANIMATION_SPEED;
+}
+
+function isPhase(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
+}
+
+export function isMotionSettings(value: unknown): value is MotionSettings | LegacyMotionSettings {
+  if (!isRecord(value) || typeof value.rotate !== 'boolean' ||
+      (value.colors !== 'off' && value.colors !== 'sync' && value.colors !== 'staggered')) return false;
+  if (value.version === 1) {
+    return hasKeys(value, ['version', 'rotate', 'colors', 'speed', 'phase']) &&
+      isSpeed(value.speed) && isPhase(value.phase);
+  }
+  return value.version === 2 &&
+    hasKeys(value, ['version', 'rotate', 'colors', 'linked', 'rotationSpeed', 'colorSpeed', 'rotationPhase', 'colorPhase']) &&
+    typeof value.linked === 'boolean' && isSpeed(value.rotationSpeed) && isSpeed(value.colorSpeed) &&
+    isPhase(value.rotationPhase) && isPhase(value.colorPhase) &&
+    (!value.linked || (value.rotationSpeed === value.colorSpeed && value.rotationPhase === value.colorPhase));
+}
+
+export function normalizeMotionSettings(motion: MotionSettings | LegacyMotionSettings): MotionSettings {
+  if (motion.version === 2) return motion;
+  return {
+    version: 2, rotate: motion.rotate, colors: motion.colors, linked: true,
+    rotationSpeed: motion.speed, colorSpeed: motion.speed,
+    rotationPhase: motion.phase, colorPhase: motion.phase,
+  };
 }
 
 export function positionHash(p: Point): number {
@@ -132,7 +166,7 @@ export function cycleTileColor(color: string, tile: Tile, motion: MotionSettings
       : max === g ? ((b - r) / delta + 2) / 6 : ((r - g) / delta + 4) / 6;
   }
   const offset = motion.colors === 'staggered' ? positionHash(tile.center) / 0x100000000 : 0;
-  hue = wrap(hue + motion.phase + offset);
+  hue = wrap(hue + motion.colorPhase + offset);
   if (saturation === 0) {
     lightness = Math.max(0, Math.min(1, lightness + 0.2 * Math.sin(hue * 2 * Math.PI)));
   }

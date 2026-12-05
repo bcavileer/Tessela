@@ -235,10 +235,10 @@ async function main() {
     await page.getByRole('button', { name: 'View', exact: true }).click();
     check(await page.getByRole('slider', { name: 'Zoom Level' }).isVisible(), 'view controls can be reopened');
     const sectionNames = await page.locator('aside').getByRole('button').allTextContents();
-    const sectionPositions = ['Appearance', 'View', 'Advanced Geometry', 'Export & Share']
+    const sectionPositions = ['View', 'Appearance', 'Animation', 'Advanced Geometry', 'Export & Share']
       .map((name) => sectionNames.findIndex((text) => text.trim() === name));
     check(sectionPositions.every((position, index) => position >= 0 &&
-      (index === 0 || position > sectionPositions[index - 1])), 'sidebar follows appearance, view, advanced, export order');
+      (index === 0 || position > sectionPositions[index - 1])), 'sidebar groups view, appearance and animation controls');
 
     console.log('Shareable links:');
     await selectPattern(page, 'Square Tiling');
@@ -595,6 +595,15 @@ async function main() {
     check(rotationMatch > 0.99, `enabling paused rotation preserves the Penrose P3 view (${Math.round(rotationMatch * 100)}% sampled pixels)`);
     await creative.getByRole('combobox', { name: 'Color animation' }).click();
     await creative.getByRole('option', { name: 'Fiber-optic' }).click();
+    const rotationSpeed = creative.getByRole('slider', { name: 'Rotation speed' });
+    const colorSpeed = creative.getByRole('slider', { name: 'Color speed' });
+    await rotationSpeed.focus();
+    await rotationSpeed.press('Home');
+    await colorSpeed.focus();
+    await colorSpeed.press('End');
+    check((await rotationSpeed.getAttribute('aria-valuetext'))?.startsWith('0.0001 times') &&
+      (await colorSpeed.getAttribute('aria-valuetext'))?.startsWith('3 times'),
+    'rotation and color speeds can be set independently');
     await creative.getByRole('button', { name: 'Play animation' }).waitFor({ state: 'visible' });
     check(await creative.getByRole('button', { name: 'Play animation' }).isVisible(), 'animation starts paused with reduced motion');
     await creative.waitForTimeout(500);
@@ -667,14 +676,18 @@ async function main() {
     await creative.waitForTimeout(200);
     const creativeLink = await creative.evaluate(() => navigator.clipboard.readText());
     const creativeUrl = new URL(creativeLink);
+    const sharedMotion = JSON.parse(creativeUrl.searchParams.get('motion'));
     check(JSON.parse(creativeUrl.searchParams.get('customPalette')).colors[0] === '#123456' &&
-      JSON.parse(creativeUrl.searchParams.get('motion')).phase > 0, 'sharing captures custom colors and the current frame');
+      sharedMotion.rotationSpeed === 0.0001 && sharedMotion.colorSpeed === 3 &&
+      sharedMotion.colorPhase > sharedMotion.rotationPhase && sharedMotion.rotationPhase > 0,
+    'sharing captures independent speeds and current phases');
     await creative.goto(creativeLink, { waitUntil: 'networkidle' });
     await creative.waitForTimeout(700);
     check(await creative.locator('canvas').evaluate((canvas) => canvas.toDataURL()) === sharedFrame,
       'creative link restores the exact frame');
     await creative.getByRole('button', { name: 'Animation', exact: true }).click();
     check(await creative.getByRole('button', { name: 'Play animation' }).isVisible(), 'shared animation restores paused');
+    await creative.getByRole('checkbox', { name: 'Link rotation and color timing' }).check();
     const speedSlider = creative.getByRole('slider', { name: 'Animation speed' });
     await speedSlider.focus();
     await speedSlider.press('Home');
@@ -687,6 +700,27 @@ async function main() {
     await speedSlider.press('End');
     check(await speedSlider.getAttribute('aria-valuetext') === '3 times; 1 rotation in 4s' &&
       await creative.getByText('Speed: 3×').isVisible(), 'animation retains its 3× maximum speed');
+    await creative.waitForFunction(() => {
+      const motion = JSON.parse(new URLSearchParams(location.search).get('motion'));
+      return motion.linked && motion.rotationSpeed === 3 && motion.colorSpeed === 3 &&
+        motion.rotationPhase === motion.colorPhase;
+    });
+    await creative.getByRole('checkbox', { name: 'Link rotation and color timing' }).uncheck();
+    check(await creative.getByRole('slider', { name: 'Rotation speed' }).isVisible() &&
+      await creative.getByRole('slider', { name: 'Color speed' }).isVisible(),
+    'unlinking exposes separate rotation and color controls');
+    const rotationPhase = creative.getByRole('slider', { name: 'Rotation phase' });
+    const colorPhase = creative.getByRole('slider', { name: 'Color phase' });
+    await rotationPhase.focus();
+    await rotationPhase.press('Home');
+    await rotationPhase.press('ArrowRight');
+    await colorPhase.focus();
+    await colorPhase.press('End');
+    const separatePhases = await creative.waitForFunction(() => {
+      const motion = JSON.parse(new URLSearchParams(location.search).get('motion'));
+      return !motion.linked && motion.rotationPhase === 0.01 && motion.colorPhase === 1;
+    });
+    check(await separatePhases.jsonValue(), 'rotation and color phases can be adjusted independently');
     await creative.close();
     const denseAnimation = await browser.newPage({ viewport: { width: 1100, height: 740 } });
     await denseAnimation.goto(`${BASE_URL}?tiling=penrose&penroseType=P3&iterations=7`, { waitUntil: 'networkidle' });
@@ -880,7 +914,7 @@ async function main() {
       }), `${name} remains accessible in the enlarged mobile palette editor`);
     }
     await largeText.getByRole('button', { name: 'Animation', exact: true }).click();
-    const largeTextSpeed = largeText.getByRole('slider', { name: 'Animation speed' });
+    const largeTextSpeed = largeText.getByRole('slider', { name: 'Rotation speed' });
     await largeTextSpeed.focus();
     await largeTextSpeed.press('Home');
     check(await largeText.getByText('1 rotation in 33h 20m').isVisible() &&

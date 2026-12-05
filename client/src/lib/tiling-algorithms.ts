@@ -18,7 +18,7 @@ export interface RenderOptions {
 }
 
 export function renderRotation(options: RenderOptions): number {
-  return options.rotation + (options.motion?.rotate ? options.motion.phase * 360 : 0);
+  return options.rotation + (options.motion?.rotate ? options.motion.rotationPhase * 360 : 0);
 }
 
 export function sceneTileColor(options: RenderOptions, tile: Tile): string {

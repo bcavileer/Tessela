@@ -23,12 +23,25 @@ export interface CustomPalette {
 }
 
 export interface MotionSettings {
+  version: 2;
+  rotate: boolean;
+  colors: 'off' | 'sync' | 'staggered';
+  linked: boolean;
+  rotationSpeed: number;
+  colorSpeed: number;
+  rotationPhase: number;
+  colorPhase: number;
+}
+
+export interface LegacyMotionSettings {
   version: 1;
   rotate: boolean;
   colors: 'off' | 'sync' | 'staggered';
   speed: number;
   phase: number;
 }
+
+export type AnimationPhases = Pick<MotionSettings, 'rotationPhase' | 'colorPhase'>;
 
 export type AnimationSpeed = 'slow' | 'normal' | 'fast' | 'instant';
 

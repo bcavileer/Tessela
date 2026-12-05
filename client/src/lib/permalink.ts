@@ -1,6 +1,6 @@
 import { AnimationSpeed, ColorScheme, PatternParameters, TilingState, TilingType } from '@/types/tiling';
 import { TILING_REGISTRY } from '@/lib/tilings';
-import { DEFAULT_MOTION, DEFAULT_PALETTE, isCustomPalette, isMotionSettings } from '@/lib/creative';
+import { DEFAULT_MOTION, DEFAULT_PALETTE, isCustomPalette, isMotionSettings, normalizeMotionSettings } from '@/lib/creative';
 
 export const INITIAL_STATE: TilingState = {
   currentTiling: 'hexagonal',
@@ -95,7 +95,7 @@ export function readPermalink(search: string): { state: TilingState; invalid: st
       panY: number('panY', INITIAL_STATE.panY, -1e9, 1e9),
       colorScheme: choice('colorScheme', allColorSchemes, INITIAL_STATE.colorScheme),
       customPalette: structured('customPalette', INITIAL_STATE.customPalette, isCustomPalette),
-      motion: structured('motion', INITIAL_STATE.motion, isMotionSettings),
+      motion: normalizeMotionSettings(structured('motion', INITIAL_STATE.motion, isMotionSettings)),
       showGridLines: gridLines,
       animationSpeed: choice('animationSpeed', speeds, INITIAL_STATE.animationSpeed),
       tileSize: number('tileSize', INITIAL_STATE.tileSize, 10, 100),

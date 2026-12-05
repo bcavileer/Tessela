@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { generateGeometry, getTileColor, renderRotation } from '@/lib/tiling-algorithms';
 import { ColorScheme, Tile } from '@/types/tiling';
-import { DEFAULT_MOTION, DEFAULT_PALETTE, customTileColor, cycleTileColor, formatRotationTime, nextAnimationFrameDeadline } from '@/lib/creative';
+import { DEFAULT_MOTION, DEFAULT_PALETTE, advanceAnimationPhases, customTileColor, cycleTileColor, formatRotationTime, nextAnimationFrameDeadline } from '@/lib/creative';
 import { INITIAL_STATE } from '@/lib/permalink';
 import { bbox, boundsIntersect } from '@/lib/tilings/geometry';
 
@@ -31,12 +31,19 @@ describe('tile colors', () => {
 
   it('cycles hues smoothly and gives stable per-tile offsets', () => {
     const tile: Tile = { center: { x: 60, y: 20 }, vertices: [] };
-    const sync = { ...DEFAULT_MOTION, colors: 'sync' as const, phase: 1 / 3 };
+    const sync = { ...DEFAULT_MOTION, colors: 'sync' as const, colorPhase: 1 / 3 };
     expect(cycleTileColor('#ff0000', tile, sync)).toBe('#00ff00');
     expect(cycleTileColor('#808080', tile, sync)).not.toBe('#808080');
     const staggered = { ...sync, colors: 'staggered' as const };
     expect(cycleTileColor('#ff0000', tile, staggered)).toBe(cycleTileColor('#ff0000', tile, staggered));
     expect(cycleTileColor('#ff0000', tile, staggered)).not.toBe(cycleTileColor('#ff0000', { ...tile, center: { x: 100, y: 20 } }, staggered));
+  });
+
+  it('advances rotation and color phases at independent speeds', () => {
+    const phases = { rotationPhase: 0.1, colorPhase: 0.2 };
+    const result = advanceAnimationPhases(phases, { ...DEFAULT_MOTION, rotationSpeed: 0.5, colorSpeed: 2 }, 1200);
+    expect(result.rotationPhase).toBeCloseTo(0.15);
+    expect(result.colorPhase).toBeCloseTo(0.4);
   });
 
   it('paces animation steadily at 30 fps on a 60 Hz display without catch-up bursts', () => {
@@ -63,9 +70,9 @@ describe('tile colors', () => {
     const state = {
       ...INITIAL_STATE,
       currentTiling: 'penrose' as const,
-      motion: { ...DEFAULT_MOTION, rotate: true, phase: 0.1 },
+      motion: { ...DEFAULT_MOTION, rotate: true, rotationPhase: 0.1 },
     };
-    const next = { ...state, motion: { ...state.motion, phase: 0.8 } };
+    const next = { ...state, motion: { ...state.motion, rotationPhase: 0.8 } };
     expect(renderRotation(next)).toBe(288);
     expect(generateGeometry('penrose', next, 200, 150))
       .toEqual(generateGeometry('penrose', state, 200, 150));

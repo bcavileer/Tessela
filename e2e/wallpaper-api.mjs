@@ -85,7 +85,16 @@ try {
   const creativeResponse = await request(`/wallpaper?${creativeParams}`, '192.0.2.90');
   const creativeSvg = await creativeResponse.text();
   check(creativeResponse.ok && creativeSvg.includes('rotate(90)') && /fill="#[0-9a-f]{6}"/i.test(creativeSvg),
-    'wallpaper renders a custom palette and animation frame');
+    'wallpaper renders a legacy shared-motion animation frame');
+  const independentParams = new URLSearchParams(creativeParams);
+  independentParams.set('motion', JSON.stringify({
+    version: 2, rotate: true, colors: 'sync', linked: false,
+    rotationSpeed: 0.0001, colorSpeed: 2, rotationPhase: 0.25, colorPhase: 0.5,
+  }));
+  const independentResponse = await request(`/wallpaper?${independentParams}`, '192.0.2.93');
+  const independentSvg = await independentResponse.text();
+  check(independentResponse.ok && independentSvg.includes('rotate(90)') && independentSvg !== creativeSvg,
+    'wallpaper renders independent rotation and color phases');
   const creativePngParams = new URLSearchParams(creativeParams);
   creativePngParams.set('format', 'png');
   const creativePng = await request(`/wallpaper?${creativePngParams}`, '192.0.2.92');
