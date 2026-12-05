@@ -305,6 +305,10 @@ async function main() {
     await page.getByRole('combobox', { name: 'Penrose Type' }).click();
     await page.getByRole('option', { name: /P2/ }).click();
     check((await page.getByRole('combobox', { name: 'Penrose Type' }).innerText()).includes('P2'), 'Penrose variant can be selected');
+    await page.getByRole('button', { name: 'About this tiling' }).click();
+    check(await page.getByRole('dialog').getByText(/P2 uses kites and darts/).isVisible(), 'About describes the selected P2 variant');
+    check(await page.getByText('Pattern family: Aperiodic').count() === 1, 'Penrose is not labeled as a vertex configuration');
+    await page.keyboard.press('Escape');
     const detail = page.getByRole('slider', { name: 'Detail Level' });
     await detail.focus();
     await page.keyboard.press('ArrowLeft');
@@ -314,11 +318,17 @@ async function main() {
     await page.getByRole('combobox', { name: 'Penrose Type' }).click();
     await page.getByRole('option', { name: /P1/ }).click();
     await page.waitForTimeout(1000);
+    await page.getByRole('button', { name: 'About this tiling' }).click();
+    check(await page.getByRole('dialog').getByText(/P1 uses pentagons, stars, boats and diamonds/).isVisible(), 'About updates for P1');
+    await page.keyboard.press('Escape');
     check((await canvasStats(page)).coloredFraction > 0.5 &&
       p2Canvas !== await page.locator('canvas').evaluate((canvas) => canvas.toDataURL()),
     'Penrose P1 renders when selected');
     await page.getByRole('combobox', { name: 'Penrose Type' }).click();
     await page.getByRole('option', { name: /P3/ }).click();
+    await page.getByRole('button', { name: 'About this tiling' }).click();
+    check(await page.getByRole('dialog').getByText(/P3 uses thick and thin rhombi/).isVisible(), 'About updates for P3');
+    await page.keyboard.press('Escape');
 
     console.log('Install prompt:');
     const showInstallPrompt = () => page.evaluate(() => {
@@ -348,7 +358,22 @@ async function main() {
         stats && stats.coloredFraction > 0.5,
         `${name} renders (${Math.round((stats?.coloredFraction ?? 0) * 100)}% coverage)`
       );
+      const about = page.getByRole('button', { name: 'About this tiling' });
+      await about.focus();
+      await page.keyboard.press('Enter');
+      const dialog = page.getByRole('dialog', { name: `About ${name}` });
+      check(await dialog.isVisible() && await dialog.getByRole('link', { name: /opens in a new tab/ }).isVisible(),
+        `${name} has an accessible About panel and further reading`);
+      await page.keyboard.press('Escape');
+      check(await about.evaluate((button) => document.activeElement === button), `${name} About returns focus on close`);
     }
+
+    await page.goto(`${BASE_URL}?tiling=truncated-square&truncationLevel=0`, { waitUntil: 'networkidle' });
+    check(await page.getByText('Vertex configuration: 4.4.4.4').isVisible(), 'zero truncation shows the square-grid vertex configuration');
+    await page.getByRole('button', { name: 'About this tiling' }).click();
+    check(await page.getByRole('dialog').getByText(/At zero truncation the pattern becomes a square grid/).isVisible(),
+      'About explains the zero-truncation case');
+    await page.keyboard.press('Escape');
 
     console.log('Pattern parameter changes re-render:');
     await selectPattern(page, 'Hexagonal Tiling');
@@ -406,6 +431,16 @@ async function main() {
     check(await canvasFitsContainer(mobile), 'high-DPI canvas backing size matches the initial viewport');
     await mobile.getByTitle('Hide Sidebar').click();
     await mobile.waitForTimeout(600);
+    await mobile.getByRole('button', { name: 'About this tiling' }).click();
+    const mobileAbout = mobile.getByRole('dialog', { name: 'About Hexagonal Tiling' });
+    check(await mobileAbout.isVisible(), 'About is available on mobile with the sidebar hidden');
+    check(await mobileAbout.evaluate((dialog) => {
+      const bounds = dialog.getBoundingClientRect();
+      return bounds.left >= 0 && bounds.right <= innerWidth && bounds.top >= 0 && bounds.bottom <= innerHeight;
+    }), 'About fits within the mobile viewport');
+    await mobile.waitForTimeout(300);
+    await mobile.screenshot({ path: path.join(OUT, 'about-mobile.png') });
+    await mobile.keyboard.press('Escape');
     check(await canvasFitsContainer(mobile), 'mobile canvas fills the area after hiding the sidebar');
     check((await canvasStats(mobile)).coloredFraction > 0.5, 'mobile high-DPI canvas is rendered');
     await mobile.setViewportSize({ width: 430, height: 800 });

@@ -1,0 +1,99 @@
+import { PatternParameters, TilingType } from '@/types/tiling';
+
+interface Source {
+  label: string;
+  url: string;
+}
+
+interface Education {
+  overview: string;
+  detail: string;
+  tryThis: string;
+  source: Source;
+}
+
+const regular: Source = {
+  label: 'MathWorld: Regular Tessellation',
+  url: 'https://mathworld.wolfram.com/RegularTessellation.html',
+};
+const semiregular: Source = {
+  label: 'MathWorld: Semiregular Tessellation',
+  url: 'https://mathworld.wolfram.com/SemiregularTessellation.html',
+};
+const penrose: Source = {
+  label: 'MathWorld: Penrose Tiles',
+  url: 'https://mathworld.wolfram.com/PenroseTiles.html',
+};
+const ammannBeenker: Source = {
+  label: 'Tilings Encyclopedia: Ammann–Beenker',
+  url: 'https://tilings.math.uni-bielefeld.de/substitution/ammann-beenker/',
+};
+
+const education: Record<TilingType, Education> = {
+  square: {
+    overview: 'Squares repeat in rows and columns. Four squares meet at each corner.',
+    detail: 'The notation 4.4.4.4 counts the sides of each tile around a corner. The square grid is one of the three regular tilings of the plane.',
+    tryThis: 'Rotate the view or change the tile spacing to see the grid in a different way.',
+    source: regular,
+  },
+  triangular: {
+    overview: 'Triangles can fill the plane by pairing each triangle with a half-turn copy and repeating the pair.',
+    detail: 'In the regular version, six equilateral triangles meet at a corner: 3.3.3.3.3.3. The other triangle shapes also tile, but are not regular tessellations.',
+    tryThis: 'Choose an isosceles or scalene triangle and look for the repeated pairs.',
+    source: regular,
+  },
+  hexagonal: {
+    overview: 'Regular hexagons fit together with three meeting at each corner, as in a honeycomb.',
+    detail: 'The notation 6.6.6 means that each of the three tiles around a corner has six sides. This is one of the three regular tilings of the plane.',
+    tryThis: 'Switch between pointy-top and flat-top hexagons.',
+    source: regular,
+  },
+  'truncated-square': {
+    overview: 'Cutting the corners off a square grid makes octagons, with small squares filling the spaces between them.',
+    detail: 'At full truncation the octagons are regular, and a square and two octagons meet at each corner: 4.8.8. At zero truncation the pattern becomes a square grid.',
+    tryThis: 'Move the truncation slider from 0% to 100% and watch the corners change.',
+    source: semiregular,
+  },
+  trihexagonal: {
+    overview: 'Triangles and hexagons alternate around every corner. This pattern is also called the kagome tiling.',
+    detail: 'Its vertex notation is 3.6.3.6: triangle, hexagon, triangle, hexagon. It is a semiregular tiling made from regular polygons.',
+    tryThis: 'Follow the alternating triangles and hexagons around a corner.',
+    source: semiregular,
+  },
+  'truncated-hexagonal': {
+    overview: 'Triangles and twelve-sided polygons, called dodecagons, share the plane.',
+    detail: 'At each corner one triangle meets two dodecagons, giving the vertex notation 3.12.12. It is a semiregular tiling.',
+    tryThis: 'Count the sides of a large tile, then trace the three tiles around one corner.',
+    source: semiregular,
+  },
+  'snub-square': {
+    overview: 'Squares and triangles fit together in a pattern with a sense of handedness.',
+    detail: 'The vertex notation 3.3.4.3.4 records three triangles and two squares in order around a corner. Its two handed forms are mirror images.',
+    tryThis: 'Change the handedness and compare the direction of the pattern.',
+    source: semiregular,
+  },
+  penrose: {
+    overview: 'Roger Penrose discovered families of tilings that can form ordered patterns without repeating on a regular grid.',
+    detail: 'Matching rules govern how tiles meet and are essential to the mathematical aperiodicity of Penrose tilings. The golden ratio, approximately 1.618, appears in their geometry and substitution rules. A finite on-screen patch does not by itself establish aperiodicity.',
+    tryThis: 'Switch between P1, P2 and P3 and compare their tile shapes.',
+    source: penrose,
+  },
+  'ammann-beenker': {
+    overview: 'The Ammann–Beenker family uses squares and 45° rhombi to create patterns with eightfold features.',
+    detail: 'Named for Robert Ammann and F. P. M. Beenker, these nonperiodic tilings are related to the silver ratio, 1 + √2. This app generates a patch using a multigrid method.',
+    tryThis: 'Look for square-and-rhombus arrangements that suggest an eight-pointed star.',
+    source: ammannBeenker,
+  },
+};
+
+export function getTilingEducation(id: TilingType, params: PatternParameters): Education {
+  const entry = education[id];
+  if (id !== 'penrose') return entry;
+
+  const variants = {
+    P1: 'P1 uses pentagons, stars, boats and diamonds. This app uses a substitution-based construction.',
+    P2: 'P2 uses kites and darts. This app subdivides triangular half-tiles and joins them into whole tiles.',
+    P3: 'P3 uses thick and thin rhombi. This app subdivides triangular half-tiles and joins them into whole tiles.',
+  };
+  return { ...entry, overview: `${entry.overview} ${variants[params.penroseType ?? 'P3']}` };
+}

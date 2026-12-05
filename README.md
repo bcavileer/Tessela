@@ -33,6 +33,7 @@ Highlights:
 - Smooth pan / zoom / rotate with double-buffered rendering
 - Pattern-specific controls (Penrose variant & detail, hexagon orientation,
   triangle shape, snub chirality, truncation level)
+- An About panel for each tiling, with explanations and further reading
 - Ten color schemes + a universal tile-spacing ("grout") control
 - Randomize the current tiling's pattern settings and colors
 - Canvas fullscreen with an exit button and Escape support

@@ -1,0 +1,39 @@
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { getTiling } from '@/lib/tilings';
+import { getTilingEducation } from '@/lib/tiling-education';
+import { TilingState } from '@/types/tiling';
+
+export function TilingAbout({ tilingState }: { tilingState: TilingState }) {
+  const entry = getTiling(tilingState.currentTiling);
+  const content = getTilingEducation(tilingState.currentTiling, tilingState.patternParams);
+
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm" aria-label="About this tiling">
+          About
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>About {entry.name}</DialogTitle>
+          <DialogDescription>{content.overview}</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4 text-sm text-gray-700">
+          <p>{content.detail}</p>
+          <div>
+            <h3 className="font-semibold text-gray-900">Try this</h3>
+            <p>{content.tryThis}</p>
+          </div>
+          <div>
+            <h3 className="font-semibold text-gray-900">Further reading</h3>
+            <a className="text-primary underline" href={content.source.url} target="_blank" rel="noopener noreferrer">
+              {content.source.label} <span className="sr-only">(opens in a new tab)</span>
+            </a>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

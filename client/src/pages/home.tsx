@@ -3,6 +3,7 @@ import { TilingCanvas } from '@/components/tiling-canvas';
 import { TilingSidebar } from '@/components/tiling-sidebar';
 import { TilingControls } from '@/components/tiling-controls';
 import { PatternControls } from '@/components/pattern-controls';
+import { TilingAbout } from '@/components/tiling-about';
 import { PWAInstallPrompt } from '@/components/pwa-install-prompt';
 import { TilingState, TilingType, CanvasState } from '@/types/tiling';
 import { Button } from '@/components/ui/button';
@@ -340,17 +341,21 @@ export default function Home() {
         {/* Main Content */}
         <main className="tessella-main flex-1 flex flex-col min-w-0" style={{ height: 'calc(100vh - 4rem)' }}>
           {/* Toolbar */}
-          <div className="tessella-toolbar bg-white border-b border-gray-200 p-4 flex items-center justify-between">
+          <div className="tessella-toolbar bg-white border-b border-gray-200 p-4 flex flex-wrap gap-2 items-center justify-between">
             <div className="tessella-tiling-info flex items-center space-x-4">
               <h2 className="text-lg font-medium text-gray-900">
                 {currentTilingDef?.name || 'Unknown Tiling'}
               </h2>
               <div className="text-sm text-gray-500">
-                Vertex Configuration: {currentTilingDef?.notation || 'N/A'}
+                {currentTilingDef.periodic ? 'Vertex configuration' : 'Pattern family'}:{' '}
+                {tilingState.currentTiling === 'truncated-square' && tilingState.patternParams.truncationLevel === 0
+                  ? '4.4.4.4'
+                  : currentTilingDef.notation}
               </div>
             </div>
             
             <div className="flex items-center space-x-3">
+              <TilingAbout tilingState={tilingState} />
               <div className="text-sm text-gray-500">
                 <span className="font-mono">Scale: {Math.round(tilingState.zoomLevel * 100)}%</span>
               </div>
