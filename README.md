@@ -58,7 +58,9 @@ do not guarantee that adjacent tiles have different colors.
 Open **Animation** to rotate the pattern or cycle colors together or with
 stable per-tile offsets (fiber-optic). Hue rotates continuously around the
 color wheel; grayscale colors pulse in brightness. Play, pause, adjust speed
-and scrub the phase. A cycle takes 12 seconds at 1× speed. Animation starts
+and scrub the phase. Speeds range from 0.0001× to 3×: a cycle takes 12 seconds
+at 1×, or 33 hours 20 minutes at 0.0001×. The speed control displays the cycle
+duration. Animation starts
 paused, including when reduced motion is enabled; pressing Play is an explicit
 opt-in. Playback suspends while the page is hidden and resumes without a jump
 only if it was playing before.

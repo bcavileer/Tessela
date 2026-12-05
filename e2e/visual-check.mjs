@@ -675,6 +675,18 @@ async function main() {
       'creative link restores the exact frame');
     await creative.getByRole('button', { name: 'Animation', exact: true }).click();
     check(await creative.getByRole('button', { name: 'Play animation' }).isVisible(), 'shared animation restores paused');
+    const speedSlider = creative.getByRole('slider', { name: 'Animation speed' });
+    await speedSlider.focus();
+    await speedSlider.press('Home');
+    check(await speedSlider.getAttribute('aria-valuetext') === '0.0001 times; 1 rotation in 33h 20m' &&
+      await creative.getByText('Speed: 0.0001×').isVisible() &&
+      await creative.getByText('1 rotation in 33h 20m').isVisible(), 'animation displays the minimum speed and rotation time');
+    await speedSlider.press('ArrowRight');
+    check(await speedSlider.getAttribute('aria-valuetext') !== '0.0001 times; 1 rotation in 33h 20m',
+      'slow animation speed can be adjusted precisely');
+    await speedSlider.press('End');
+    check(await speedSlider.getAttribute('aria-valuetext') === '3 times; 1 rotation in 4s' &&
+      await creative.getByText('Speed: 3×').isVisible(), 'animation retains its 3× maximum speed');
     await creative.close();
     const denseAnimation = await browser.newPage({ viewport: { width: 1100, height: 740 } });
     await denseAnimation.goto(`${BASE_URL}?tiling=penrose&penroseType=P3&iterations=7`, { waitUntil: 'networkidle' });
@@ -867,6 +879,14 @@ async function main() {
         return bounds.left >= drawer.left && bounds.right <= drawer.right && element.scrollWidth <= element.clientWidth;
       }), `${name} remains accessible in the enlarged mobile palette editor`);
     }
+    await largeText.getByRole('button', { name: 'Animation', exact: true }).click();
+    const largeTextSpeed = largeText.getByRole('slider', { name: 'Animation speed' });
+    await largeTextSpeed.focus();
+    await largeTextSpeed.press('Home');
+    check(await largeText.getByText('1 rotation in 33h 20m').isVisible() &&
+      await largeText.getByRole('dialog', { name: 'Controls' }).evaluate((element) =>
+        element.scrollWidth <= element.clientWidth
+      ), 'rotation time fits the enlarged mobile controls');
     await largeText.close();
     await mobile.close();
 

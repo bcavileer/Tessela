@@ -80,7 +80,7 @@ try {
   const creativeParams = new URLSearchParams({
     format: 'svg', width: '300', height: '200', tiling: 'square', colorScheme: 'custom',
     customPalette: JSON.stringify({ version: 1, colors: ['#ff0000', '#0000ff'], style: 'gradient', mapping: 'spatial', angle: 0, scale: 8 }),
-    motion: JSON.stringify({ version: 1, rotate: true, colors: 'sync', speed: 1, phase: 0.25 }),
+    motion: JSON.stringify({ version: 1, rotate: true, colors: 'sync', speed: 0.0001, phase: 0.25 }),
   });
   const creativeResponse = await request(`/wallpaper?${creativeParams}`, '192.0.2.90');
   const creativeSvg = await creativeResponse.text();

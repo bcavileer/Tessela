@@ -5,6 +5,10 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Slider } from '@/components/ui/slider';
 import { Pause, Play } from 'lucide-react';
+import { formatRotationTime, MAX_ANIMATION_SPEED, MIN_ANIMATION_SPEED } from '@/lib/creative';
+
+const SPEED_STEPS = 1000;
+const SPEED_RATIO = MAX_ANIMATION_SPEED / MIN_ANIMATION_SPEED;
 
 interface AnimationControlsProps {
   motion: MotionSettings;
@@ -14,6 +18,8 @@ interface AnimationControlsProps {
 }
 
 export function AnimationControls({ motion, playing, onChange, onPlayingChange }: AnimationControlsProps) {
+  const speedPosition = Math.round(SPEED_STEPS * Math.log(motion.speed / MIN_ANIMATION_SPEED) / Math.log(SPEED_RATIO));
+  const rotationTime = formatRotationTime(motion.speed);
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">
@@ -32,8 +38,15 @@ export function AnimationControls({ motion, playing, onChange, onPlayingChange }
         </Select>
       </div>
       <div>
-        <Label className="mb-2 block text-sm">Speed: {motion.speed.toFixed(1)}×</Label>
-        <Slider aria-label="Animation speed" min={0.1} max={3} step={0.1} value={[motion.speed]} onValueChange={([speed]) => onChange({ speed })} />
+        <div className="mb-2 flex flex-wrap items-baseline gap-x-2 text-sm">
+          <Label>Speed: {motion.speed}×</Label>
+          <span className="text-gray-500">1 rotation in {rotationTime}</span>
+        </div>
+        <Slider aria-label="Animation speed" aria-valuetext={`${motion.speed} times; 1 rotation in ${rotationTime}`}
+          min={0} max={SPEED_STEPS} step={1} value={[speedPosition]}
+          onValueChange={([position]) => onChange({
+            speed: Number((MIN_ANIMATION_SPEED * SPEED_RATIO ** (position / SPEED_STEPS)).toPrecision(4)),
+          })} />
       </div>
       <div>
         <Label className="mb-2 block text-sm">Phase: {Math.round(motion.phase * 100)}%</Label>

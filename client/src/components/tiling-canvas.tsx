@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useCanvas } from '@/hooks/use-canvas';
 import { renderRotation, SceneGeometry, TilingRenderer } from '@/lib/tiling-algorithms';
-import { nextAnimationFrameDeadline } from '@/lib/creative';
+import { ANIMATION_CYCLE_SECONDS, nextAnimationFrameDeadline } from '@/lib/creative';
 import { TilingState, CanvasState } from '@/types/tiling';
 import { Button } from '@/components/ui/button';
 import { ZoomIn, ZoomOut, Maximize, Minimize } from 'lucide-react';
@@ -309,7 +309,7 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange, 
       const elapsed = time - previousTime;
       previousTime = time;
       nextDraw = deadline;
-      const phase = (animationPhaseRef.current + elapsed * tilingState.motion.speed / 12000) % 1;
+      const phase = (animationPhaseRef.current + elapsed * tilingState.motion.speed / (ANIMATION_CYCLE_SECONDS * 1000)) % 1;
       const options = { ...tilingState, motion: { ...tilingState.motion, phase } };
       try {
         if (!renderer) {

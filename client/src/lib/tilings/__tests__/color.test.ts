@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { generateGeometry, getTileColor, renderRotation } from '@/lib/tiling-algorithms';
 import { ColorScheme, Tile } from '@/types/tiling';
-import { DEFAULT_MOTION, DEFAULT_PALETTE, customTileColor, cycleTileColor, nextAnimationFrameDeadline } from '@/lib/creative';
+import { DEFAULT_MOTION, DEFAULT_PALETTE, customTileColor, cycleTileColor, formatRotationTime, nextAnimationFrameDeadline } from '@/lib/creative';
 import { INITIAL_STATE } from '@/lib/permalink';
 import { bbox, boundsIntersect } from '@/lib/tilings/geometry';
 
 describe('tile colors', () => {
+  it('formats the rotation time across the animation speed range', () => {
+    expect(formatRotationTime(0.0001)).toBe('33h 20m');
+    expect(formatRotationTime(0.01)).toBe('20m');
+    expect(formatRotationTime(1)).toBe('12s');
+    expect(formatRotationTime(3)).toBe('4s');
+  });
+
   it('returns a color for positions whose hash would otherwise be negative', () => {
     const tile: Tile = { center: { x: 60, y: 20 }, vertices: [] };
     const palettes: ColorScheme[] = ['default', 'pastel', 'ocean', 'sunset', 'forest', 'neon', 'earth'];

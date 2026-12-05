@@ -57,6 +57,14 @@ describe('permalinks', () => {
     expect(readPermalink(url.search)).toEqual({ state, invalid: [] });
   });
 
+  it('round-trips very slow animation and rejects speeds below the minimum', () => {
+    const state = { ...INITIAL_STATE, motion: { ...INITIAL_STATE.motion, speed: 0.0001 } };
+    const url = writePermalink(new URL('https://example.com/'), state);
+    expect(readPermalink(url.search)).toEqual({ state, invalid: [] });
+    const invalid = new URLSearchParams({ motion: JSON.stringify({ ...state.motion, speed: 0.00009 }) });
+    expect(readPermalink(invalid.toString()).invalid).toEqual(['motion']);
+  });
+
   it('rejects invalid and oversized custom settings without losing valid settings', () => {
     const params = new URLSearchParams({
       colorScheme: 'custom',

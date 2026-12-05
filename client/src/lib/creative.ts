@@ -1,5 +1,9 @@
 import { CustomPalette, MotionSettings, Point, Tile } from '@/types/tiling';
 
+export const MIN_ANIMATION_SPEED = 0.0001;
+export const MAX_ANIMATION_SPEED = 3;
+export const ANIMATION_CYCLE_SECONDS = 12;
+
 export const DEFAULT_PALETTE: CustomPalette = {
   version: 1,
   colors: ['#ff6b35', '#ffd23f', '#00a8cc', '#8000ff'],
@@ -21,6 +25,18 @@ export function nextAnimationFrameDeadline(time: number, deadline: number, inter
   // Display timestamps can land just short of an ideal fractional-frame deadline.
   if (time + 1 < deadline) return null;
   return (time - deadline >= interval ? time : deadline) + interval;
+}
+
+export function formatRotationTime(speed: number): string {
+  const totalSeconds = Math.round(ANIMATION_CYCLE_SECONDS / speed);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return [
+    hours ? `${hours}h` : '',
+    minutes ? `${minutes}m` : '',
+    seconds ? `${seconds}s` : '',
+  ].filter(Boolean).join(' ');
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -45,7 +61,8 @@ export function isMotionSettings(value: unknown): value is MotionSettings {
   return isRecord(value) && hasKeys(value, ['version', 'rotate', 'colors', 'speed', 'phase']) &&
     value.version === 1 && typeof value.rotate === 'boolean' &&
     (value.colors === 'off' || value.colors === 'sync' || value.colors === 'staggered') &&
-    typeof value.speed === 'number' && Number.isFinite(value.speed) && value.speed >= 0.1 && value.speed <= 3 &&
+    typeof value.speed === 'number' && Number.isFinite(value.speed) &&
+    value.speed >= MIN_ANIMATION_SPEED && value.speed <= MAX_ANIMATION_SPEED &&
     typeof value.phase === 'number' && Number.isFinite(value.phase) && value.phase >= 0 && value.phase <= 1;
 }
 
