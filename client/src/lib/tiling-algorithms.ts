@@ -2,6 +2,65 @@ import { Point, Tile, TilingType, ColorScheme, PatternParameters } from '@/types
 import { getTiling } from './tilings';
 import { Bounds, bbox, boundsIntersect, centroid } from './tilings/geometry';
 
+export interface RenderOptions {
+  zoomLevel: number;
+  panX: number;
+  panY: number;
+  colorScheme: ColorScheme;
+  showGridLines: boolean;
+  tileSize: number;
+  rotation: number;
+  tileSpacing?: number;
+  patternParams?: PatternParameters;
+}
+
+export function generateScene(
+  type: TilingType,
+  options: RenderOptions,
+  viewWidth: number,
+  viewHeight: number,
+  padX = 0,
+  padY = 0
+): { tile: Tile; vertices: Point[]; color: string }[] {
+  const theta = (options.rotation * Math.PI) / 180;
+  const bounds = computeWorldBounds(viewWidth, viewHeight, padX, padY, options.zoomLevel, options.panX, options.panY, theta);
+  const tiles = getTiling(type).generate(bounds, options.tileSize, options.patternParams ?? {});
+  const spacing = Math.max(0, Math.min(0.9, options.tileSpacing ?? 0));
+  return tiles
+    .filter((tile) => boundsIntersect(bbox(tile.vertices), bounds))
+    .map((tile) => ({
+      tile,
+      vertices: spacing > 0 ? shrinkTile(tile.vertices, spacing) : tile.vertices,
+      color: getTileColor(options.colorScheme, tile),
+    }));
+}
+
+function computeWorldBounds(
+  viewWidth: number, viewHeight: number, padX: number, padY: number,
+  zoom: number, panX: number, panY: number, theta: number
+): Bounds {
+  const cx = viewWidth / 2;
+  const cy = viewHeight / 2;
+  const corners: Point[] = [
+    { x: -padX, y: -padY },
+    { x: viewWidth + padX, y: -padY },
+    { x: viewWidth + padX, y: viewHeight + padY },
+    { x: -padX, y: viewHeight + padY },
+  ];
+  const cos = Math.cos(-theta);
+  const sin = Math.sin(-theta);
+  const world = corners.map((s) => {
+    const dx = (s.x - cx) / zoom;
+    const dy = (s.y - cy) / zoom;
+    return {
+      x: dx * cos - dy * sin + cx - panX,
+      y: dx * sin + dy * cos + cy - panY,
+    };
+  });
+  const box = bbox(world);
+  return { minX: box.minX - 2, minY: box.minY - 2, maxX: box.maxX + 2, maxY: box.maxY + 2 };
+}
+
 /**
  * Canvas renderer. Tile generation lives in pure generators (see
  * `lib/tilings/`); this class computes the visible world-space bounds from
@@ -38,17 +97,7 @@ export class TilingRenderer {
 
   public renderTiling(
     type: TilingType,
-    options: {
-      zoomLevel: number;
-      panX: number;
-      panY: number;
-      colorScheme: ColorScheme;
-      showGridLines: boolean;
-      tileSize: number;
-      rotation: number;
-      tileSpacing?: number;
-      patternParams?: PatternParameters;
-    }
+    options: RenderOptions
   ): { tileCount: number; renderTime: number } {
     const startTime = performance.now();
     const { zoomLevel: zoom, panX, panY, rotation } = options;
@@ -62,11 +111,7 @@ export class TilingRenderer {
     this.ctx.fillStyle = '#f9fafb';
     this.ctx.fillRect(0, 0, bufW, bufH);
 
-    // World-space bounds = inverse transform of the buffer rectangle.
-    const bounds = this.computeWorldBounds(zoom, panX, panY, theta);
-
-    const entry = getTiling(type);
-    const tiles = entry.generate(bounds, options.tileSize, options.patternParams ?? {});
+    const scene = generateScene(type, options, this.viewWidth, this.viewHeight, this.padX, this.padY);
 
     this.ctx.save();
     this.ctx.translate(this.padX + cx, this.padY + cy);
@@ -74,18 +119,15 @@ export class TilingRenderer {
     this.ctx.scale(zoom, zoom);
     this.ctx.translate(panX - cx, panY - cy);
 
-    const spacing = Math.max(0, Math.min(0.9, options.tileSpacing ?? 0));
     let drawn = 0;
-    for (const tile of tiles) {
-      if (!boundsIntersect(bbox(tile.vertices), bounds)) continue;
-      const vertices = spacing > 0 ? shrinkTile(tile.vertices, spacing) : tile.vertices;
+    for (const { vertices, color } of scene) {
       this.ctx.beginPath();
       this.ctx.moveTo(vertices[0].x, vertices[0].y);
       for (let i = 1; i < vertices.length; i++) {
         this.ctx.lineTo(vertices[i].x, vertices[i].y);
       }
       this.ctx.closePath();
-      this.ctx.fillStyle = getTileColor(options.colorScheme, tile);
+      this.ctx.fillStyle = color;
       this.ctx.fill();
       if (options.showGridLines) {
         this.ctx.strokeStyle = '#6b7280';
@@ -101,41 +143,6 @@ export class TilingRenderer {
     return { tileCount: drawn, renderTime };
   }
 
-  private computeWorldBounds(
-    zoom: number,
-    panX: number,
-    panY: number,
-    theta: number
-  ): Bounds {
-    const cx = this.viewWidth / 2;
-    const cy = this.viewHeight / 2;
-    const corners: Point[] = [
-      { x: -this.padX, y: -this.padY },
-      { x: this.viewWidth + this.padX, y: -this.padY },
-      { x: this.viewWidth + this.padX, y: this.viewHeight + this.padY },
-      { x: -this.padX, y: this.viewHeight + this.padY },
-    ];
-    const cos = Math.cos(-theta);
-    const sin = Math.sin(-theta);
-    const world = corners.map((s) => {
-      // Invert: w = R(-θ)·((s − c)/zoom) + c − pan
-      const dx = (s.x - cx) / zoom;
-      const dy = (s.y - cy) / zoom;
-      return {
-        x: dx * cos - dy * sin + cx - panX,
-        y: dx * sin + dy * cos + cy - panY,
-      };
-    });
-    const box = bbox(world);
-    // Small margin so edge tiles are complete.
-    const margin = 2;
-    return {
-      minX: box.minX - margin,
-      minY: box.minY - margin,
-      maxX: box.maxX + margin,
-      maxY: box.maxY + margin,
-    };
-  }
 }
 
 /** Shrink tile vertices toward the centroid (universal "grout" spacing). */

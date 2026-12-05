@@ -14,6 +14,7 @@ import { getTiling } from '@/lib/tilings';
 import { readPermalink, writePermalink } from '@/lib/permalink';
 import { toast } from '@/hooks/use-toast';
 import { randomizeTiling } from '@/lib/randomize';
+import { renderTilingSvg } from '@/lib/tiling-svg';
 
 function warnInvalidLink(invalid: string[]) {
   if (invalid.length) {
@@ -193,46 +194,13 @@ export default function Home() {
   };
 
   const exportAsSVG = async (filename: string, width: number, height: number, useCurrentCanvas: boolean) => {
-    // Create SVG representation of the current tiling
-    const svgNamespace = 'http://www.w3.org/2000/svg';
     const canvas = document.querySelector('canvas');
     if (!canvas) return;
-
-    const svg = document.createElementNS(svgNamespace, 'svg');
-    svg.setAttribute('width', width.toString());
-    svg.setAttribute('height', height.toString());
-    svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-    svg.setAttribute('xmlns', svgNamespace);
-
-    // Add a white background
-    const background = document.createElementNS(svgNamespace, 'rect');
-    background.setAttribute('width', '100%');
-    background.setAttribute('height', '100%');
-    background.setAttribute('fill', 'white');
-    svg.appendChild(background);
-
-    // Create a temporary canvas for the SVG export
-    const tempCanvas = document.createElement('canvas');
-    tempCanvas.width = width;
-    tempCanvas.height = height;
-    const tempCtx = tempCanvas.getContext('2d');
-    if (tempCtx) {
-      if (useCurrentCanvas) {
-        tempCtx.drawImage(canvas, 0, 0);
-      } else {
-        await renderTilingForExport(tempCtx, width, height);
-      }
-      
-      // Embed the rendered canvas as an image in the SVG
-      const image = document.createElementNS(svgNamespace, 'image');
-      image.setAttribute('width', width.toString());
-      image.setAttribute('height', height.toString());
-      image.setAttribute('href', tempCanvas.toDataURL('image/png'));
-      svg.appendChild(image);
-    }
-
-    // Convert SVG to string and download
-    const svgString = new XMLSerializer().serializeToString(svg);
+    const rect = canvas.getBoundingClientRect();
+    const svgString = renderTilingSvg(tilingState.currentTiling, tilingState, width, height,
+      useCurrentCanvas ? rect.width : width,
+      useCurrentCanvas ? rect.height : height,
+      useCurrentCanvas ? 0.75 : 0);
     const blob = new Blob([svgString], { type: 'image/svg+xml' });
     const link = document.createElement('a');
     link.download = `${filename}.svg`;

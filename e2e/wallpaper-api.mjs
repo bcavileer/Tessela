@@ -1,0 +1,160 @@
+#!/usr/bin/env node
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { chromium } from 'playwright';
+
+const port = process.env.WORKER_PORT || '8797';
+const base = `http://127.0.0.1:${port}`;
+const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tessela-worker-test-'));
+const worker = spawn(process.execPath, ['node_modules/wrangler/bin/wrangler.js', 'dev', '--local', '--ip', '127.0.0.1', '--port', port, '--persist-to', stateDir], {
+  env: { ...process.env, WRANGLER_SEND_METRICS: 'false' },
+  stdio: ['ignore', 'pipe', 'pipe'],
+});
+let output = '';
+worker.stdout.on('data', (data) => { output += data; });
+worker.stderr.on('data', (data) => { output += data; });
+let browser;
+let failures = 0;
+const check = (condition, label) => {
+  console.log(`${condition ? '  ✓' : '  ✗ FAIL'} ${label}`);
+  if (!condition) failures++;
+};
+async function request(path, ip = '192.0.2.1', options = {}) {
+  return fetch(`${base}${path}`, { ...options, headers: { 'CF-Connecting-IP': ip } });
+}
+
+try {
+  let ready = false;
+  for (let i = 0; i < 120; i++) {
+    if (worker.exitCode !== null) break;
+    try {
+      if ((await request('/wallpaper?format=svg&width=10&height=10')).ok) {
+        ready = true;
+        break;
+      }
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
+  if (!ready) throw new Error(`Worker did not start: ${output}`);
+  browser = await chromium.launch();
+  const page = await browser.newPage();
+
+  const vector = await request('/wallpaper?format=svg&width=300&height=200&tiling=square&rotation=45&tileSpacing=0.2&showGridLines=false');
+  const svg = await vector.text();
+  const info = await page.evaluate((text) => {
+    const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+    return {
+      width: doc.documentElement.getAttribute('width'),
+      height: doc.documentElement.getAttribute('height'),
+      polygons: doc.querySelectorAll('polygon').length,
+      images: doc.querySelectorAll('image').length,
+      stroke: doc.querySelectorAll('polygon[stroke]').length,
+      errors: doc.querySelectorAll('parsererror').length,
+    };
+  }, svg);
+  check(vector.ok && vector.headers.get('content-type') === 'image/svg+xml' &&
+    info.width === '300' && info.height === '200' && info.polygons > 0 &&
+    info.images === 0 && info.stroke === 0 && info.errors === 0 && svg.includes('rotate(45)'),
+  'SVG contains real polygons with requested dimensions and settings');
+
+  for (const format of ['png', 'jpeg']) {
+    const response = await request(`/wallpaper?format=${format}&width=300&height=200&tiling=square&rotation=45&tileSpacing=0.2&showGridLines=false`, '192.0.2.7');
+    const bytes = Buffer.from(await response.arrayBuffer());
+    const type = format === 'png' ? 'image/png' : 'image/jpeg';
+    const match = await page.evaluate(async ({ svgText, data, type }) => {
+      async function pixels(url) {
+        const bitmap = new Image();
+        bitmap.src = url;
+        await bitmap.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(bitmap, 0, 0);
+        return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      }
+      const svgUrl = URL.createObjectURL(new Blob([svgText], { type: 'image/svg+xml' }));
+      try {
+        const reference = await pixels(svgUrl);
+        const actual = await pixels(`data:${type};base64,${data}`);
+        let matches = 0, count = 0;
+        for (let i = 0; i < reference.length; i += 4 * 13) {
+          if ([0, 1, 2].every((n) => Math.abs(reference[i + n] - actual[i + n]) < 20)) matches++;
+          count++;
+        }
+        return matches / count;
+      } finally {
+        URL.revokeObjectURL(svgUrl);
+      }
+    }, { svgText: svg, data: bytes.toString('base64'), type });
+    check(response.ok && match > 0.9, `${format.toUpperCase()} matches the configured SVG (${Math.round(match * 100)}% sampled pixels)`);
+  }
+
+  for (const format of ['png', 'jpeg']) {
+    const response = await request(`/wallpaper?format=${format}&width=3840&height=2160`);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    const type = format === 'png' ? 'image/png' : 'image/jpeg';
+    const image = await page.evaluate(async ({ data, type }) => {
+      const bitmap = await createImageBitmap(await (await fetch(`data:${type};base64,${data}`)).blob());
+      const canvas = document.createElement('canvas');
+      canvas.width = 100;
+      canvas.height = 100;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(bitmap, 0, 0, 100, 100);
+      const pixels = ctx.getImageData(0, 0, 100, 100).data;
+      const colors = new Set();
+      for (let i = 0; i < pixels.length; i += 4) colors.add(`${pixels[i]},${pixels[i + 1]},${pixels[i + 2]}`);
+      return { width: bitmap.width, height: bitmap.height, colors: colors.size };
+    }, { data: bytes.toString('base64'), type });
+    check(response.ok && response.headers.get('content-type') === type &&
+      image.width === 3840 && image.height === 2160 && image.colors > 3,
+    `${format.toUpperCase()} is a decoded, nonblank 4K wallpaper`);
+  }
+
+  for (const tiling of [
+    'square', 'triangular', 'hexagonal', 'truncated-square', 'trihexagonal',
+    'truncated-hexagonal', 'snub-square', 'penrose', 'ammann-beenker',
+  ]) {
+    const response = await request(`/wallpaper?format=svg&width=320&height=240&tiling=${tiling}`, '192.0.2.5');
+    const text = await response.text();
+    check(response.ok && text.includes('<polygon ') && !text.includes('<image '), `${tiling} produces vector tiles`);
+  }
+  const detailed = await request('/wallpaper?tiling=penrose&penroseType=P1&iterations=7&width=3840&height=2160&format=jpeg', '192.0.2.6');
+  const detailedBytes = Buffer.from(await detailed.arrayBuffer());
+  const detailedSize = await page.evaluate(async (data) => {
+    const bitmap = await createImageBitmap(await (await fetch(`data:image/jpeg;base64,${data}`)).blob());
+    return [bitmap.width, bitmap.height];
+  }, detailedBytes.toString('base64'));
+  check(detailed.ok && detailedSize[0] === 3840 && detailedSize[1] === 2160,
+    'maximum-detail Penrose P1 produces a 4K JPEG');
+
+  for (const [path, status] of [
+    ['/wallpaper?width=9999', 400],
+    ['/wallpaper?width=1&width=2', 400],
+    ['/wallpaper?format=gif', 400],
+    ['/wallpaper?tiling=unknown', 400],
+    ['/wallpaper?zoom=0.1&tileSize=10', 400],
+    ['/wallpaper?unexpected=1', 400],
+    ['/other', 404],
+  ]) {
+    check((await request(path, '192.0.2.2')).status === status, `${path} returns ${status}`);
+  }
+  check((await request('/wallpaper', '192.0.2.3', { method: 'POST' })).status === 405, 'unsupported method returns 405');
+  let limited;
+  for (let i = 0; i < 11; i++) {
+    limited = await request('/wallpaper?width=10&height=10', '192.0.2.4');
+  }
+  check(limited.status === 429, 'rate limit rejects excessive requests');
+  if (failures) process.exitCode = 1;
+} finally {
+  if (browser) await browser.close();
+  if (worker.exitCode === null && worker.signalCode === null) {
+    worker.kill('SIGTERM');
+    await new Promise((resolve) => worker.once('exit', resolve));
+  }
+  fs.rmSync(stateDir, { recursive: true, force: true });
+  if (failures) console.error(output);
+}

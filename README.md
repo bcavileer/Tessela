@@ -37,7 +37,7 @@ Highlights:
 - Ten color schemes + a universal tile-spacing ("grout") control
 - Randomize the current tiling's pattern settings and colors
 - Canvas fullscreen with an exit button and Escape support
-- PNG / JPG export at preset or custom resolutions
+- PNG / JPG / vector SVG export at preset or custom resolutions
 - Shareable links that preserve the view and pattern controls
 - Installable PWA
 
@@ -68,6 +68,7 @@ npm run dev        # dev server on :5000
 npm test           # Vitest geometry suites (coverage, edge-matching, substitution rules)
 npx playwright install --with-deps chromium # install the browser and OS dependencies
 npm run test:e2e   # Playwright visual smoke tests (all patterns + interactions)
+npm run test:worker # local Cloudflare Worker API tests, including 4K images
 npm run check      # TypeScript
 npm run build      # production build
 ```
@@ -87,6 +88,30 @@ Tile generation is decoupled from rendering. A tiling is a pure function
    verify correctness numerically.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the full design notes.
+
+### Wallpaper API
+
+The Cloudflare Worker in `worker/` returns wallpapers directly to clients such
+as curl. It is separate from the GitHub Pages site and must be deployed before
+it is available publicly. Run it locally with `npx wrangler dev --local`, then:
+
+```bash
+curl -o wallpaper.png 'http://localhost:8787/wallpaper?tiling=penrose&penroseType=P3&width=1920&height=1080&format=png'
+```
+
+`format` accepts `png` (default), `jpeg`, or `svg`; `width` and `height`
+default to 1920 and 1080. The API accepts the tiling and appearance parameters
+listed under Sharing a view, except `animationSpeed`. It rejects invalid,
+duplicate, and unknown parameters with a JSON error. Dimensions are limited
+to 3840 pixels per side and 8,294,400 pixels total. Extremely dense views and
+pan positions outside ±10,000 are rejected to limit work. Requests are limited
+to approximately 10 per minute per client per Cloudflare location; the limit
+is not a global spending cap. Successful responses are cached for one hour.
+
+The target hostname is `tessela.cavileer.com`; configure a route or custom
+domain separately after verifying existing DNS and obtaining deployment
+approval. The Worker uses the paid Workers plan and can incur usage charges.
+Configure account spending alerts or limits before making the API public.
 
 ## Deployment
 

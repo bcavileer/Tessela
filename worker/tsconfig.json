@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.json",
+  "include": ["./**/*.ts"],
+  "exclude": [],
+  "compilerOptions": {
+    "types": ["@cloudflare/workers-types"],
+    "target": "ES2022",
+    "incremental": false
+  }
+}

@@ -94,6 +94,37 @@ async function canvasFitsContainer(page) {
   });
 }
 
+async function compareSvgToCanvas(page, text) {
+  return page.evaluate(async (svgText) => {
+    const source = new Image();
+    const url = URL.createObjectURL(new Blob([svgText], { type: 'image/svg+xml' }));
+    try {
+      source.src = url;
+      await source.decode();
+      const canvas = document.querySelector('canvas');
+      if (source.width !== canvas.width || source.height !== canvas.height) return 0;
+      const scratch = document.createElement('canvas');
+      scratch.width = source.width;
+      scratch.height = source.height;
+      const ctx = scratch.getContext('2d');
+      ctx.drawImage(source, 0, 0);
+      const visible = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+      const exported = ctx.getImageData(0, 0, source.width, source.height).data;
+      let total = 0, matches = 0;
+      for (let y = 10; y < source.height; y += 37) {
+        for (let x = 10; x < source.width; x += 37) {
+          const i = (y * source.width + x) * 4;
+          if ([0, 1, 2].every((offset) => Math.abs(visible[i + offset] - exported[i + offset]) <= 8)) matches++;
+          total++;
+        }
+      }
+      return matches / total;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }, text);
+}
+
 async function main() {
   console.log('Starting dev server...');
   const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--port', String(PORT), '--strictPort'], {
@@ -275,6 +306,25 @@ async function main() {
     'PNG export downloads the requested dimensions');
     await page.getByRole('button', { name: 'Export Image' }).click();
     await page.getByRole('combobox', { name: 'Export Format' }).click();
+    await page.getByRole('option', { name: /SVG/ }).click();
+    const svgDownload = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download' }).click();
+    const svgText = fs.readFileSync(await (await svgDownload).path(), 'utf8');
+    const svgInfo = await page.evaluate((text) => {
+      const svg = new DOMParser().parseFromString(text, 'image/svg+xml');
+      return {
+        width: svg.documentElement.getAttribute('width'),
+        height: svg.documentElement.getAttribute('height'),
+        polygons: svg.querySelectorAll('polygon').length,
+        images: svg.querySelectorAll('image').length,
+        errors: svg.querySelectorAll('parsererror').length,
+      };
+    }, svgText);
+    check(svgInfo.width === '300' && svgInfo.height === '200' && svgInfo.polygons > 0 &&
+      svgInfo.images === 0 && svgInfo.errors === 0,
+    'SVG export contains vector tiles, not an embedded image');
+    await page.getByRole('button', { name: 'Export Image' }).click();
+    await page.getByRole('combobox', { name: 'Export Format' }).click();
     await page.getByRole('option', { name: /JPEG/ }).click();
     const quality = page.getByRole('slider', { name: 'Quality' });
     await quality.focus();
@@ -324,6 +374,16 @@ async function main() {
     check((await canvasStats(page)).coloredFraction > 0.5 &&
       p2Canvas !== await page.locator('canvas').evaluate((canvas) => canvas.toDataURL()),
     'Penrose P1 renders when selected');
+    await page.getByRole('button', { name: 'Export Image' }).click();
+    await page.getByRole('combobox', { name: 'Export Format' }).click();
+    await page.getByRole('option', { name: /SVG/ }).click();
+    await page.getByRole('combobox', { name: 'Export Size' }).click();
+    await page.getByRole('option', { name: /Current Canvas/ }).click();
+    const p1Download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download' }).click();
+    const p1Svg = fs.readFileSync(await (await p1Download).path(), 'utf8');
+    const p1Match = await compareSvgToCanvas(page, p1Svg);
+    check(p1Match > 0.9, `Current Canvas P1 SVG resembles the view (${Math.round(p1Match * 100)}% sampled pixels)`);
     await page.getByRole('combobox', { name: 'Penrose Type' }).click();
     await page.getByRole('option', { name: /P3/ }).click();
     await page.getByRole('button', { name: 'About this tiling' }).click();
@@ -494,6 +554,14 @@ async function main() {
       return matches / total;
     }, imageBase64);
     check(matchingFraction === 1, `Current Canvas export matches the high-DPI view (${Math.round(matchingFraction * 100)}% sampled pixels)`);
+    await highDpi.getByRole('button', { name: 'Export Image' }).click();
+    await highDpi.getByRole('combobox', { name: 'Export Format' }).click();
+    await highDpi.getByRole('option', { name: /SVG/ }).click();
+    const highDpiSvgDownload = highDpi.waitForEvent('download');
+    await highDpi.getByRole('button', { name: 'Download' }).click();
+    const highDpiSvg = fs.readFileSync(await (await highDpiSvgDownload).path(), 'utf8');
+    const svgMatchingFraction = await compareSvgToCanvas(highDpi, highDpiSvg);
+    check(svgMatchingFraction > 0.9, `Current Canvas SVG resembles the high-DPI view (${Math.round(svgMatchingFraction * 100)}% sampled pixels)`);
     await highDpi.close();
 
     check(pageErrors.length === 0, `no page errors (${pageErrors.length})${pageErrors[0] ? ': ' + pageErrors[0] : ''}`);
