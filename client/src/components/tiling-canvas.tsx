@@ -48,7 +48,6 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange, 
   // Off-screen canvas for double buffering
   const offscreenCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const lastPanState = useRef({ panX: 0, panY: 0, zoomLevel: 1 });
-  const lastBlitTime = useRef<number>(0);
   const blitCount = useRef<number>(0);
   const isIdleTimeoutRef = useRef<NodeJS.Timeout>();
 
@@ -223,12 +222,6 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange, 
   // Main render function that decides whether to re-render buffer or just blit
   const renderTiling = useCallback(() => {
     if (!size.width || !size.height) return;
-    // Throttle to 60 FPS maximum for optimal smoothness
-    const now = performance.now();
-    if (now - lastBlitTime.current < 16) { // ~60 FPS
-      return;
-    }
-    lastBlitTime.current = now;
     
     // Clear idle timeout since we're actively rendering
     if (isIdleTimeoutRef.current) {
@@ -241,16 +234,12 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange, 
       renderToBuffer();
     }
     
-    // Use requestAnimationFrame for the smoothest possible blitting
-    requestAnimationFrame(() => {
-      if (!blitToScreen()) {
-        // Pan escaped the buffer: render at the new pan position and retry.
-        renderToBuffer();
-        blitToScreen();
-      }
-      // Set idle state after rendering is complete
-      setIdleState();
-    });
+    if (!blitToScreen()) {
+      // Pan escaped the buffer: render at the new pan position and retry.
+      renderToBuffer();
+      blitToScreen();
+    }
+    setIdleState();
   }, [needsBufferUpdate, renderToBuffer, blitToScreen, setIdleState, size]);
 
   // Simple render call
@@ -270,18 +259,16 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange, 
   }, []);
 
   useEffect(() => {
-    if (!playing) triggerRender();
-  }, [tilingState, triggerRender, playing]);
+    offscreenCanvasRef.current = null;
+  }, [size, bufferPadRatio]);
 
   useEffect(() => {
-    if (!size.width || !size.height) return;
-    offscreenCanvasRef.current = null;
+    if (playing || !size.width || !size.height) return;
     const frame = requestAnimationFrame(() => {
-      lastBlitTime.current = 0;
       triggerRenderRef.current();
     });
     return () => cancelAnimationFrame(frame);
-  }, [size, bufferPadRatio]);
+  }, [tilingState, size, bufferPadRatio, playing]);
 
   useEffect(() => {
     if (!playing || !size.width || !size.height) return;

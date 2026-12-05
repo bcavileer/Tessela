@@ -959,7 +959,26 @@ async function main() {
     await highDpi.waitForTimeout(800);
     const highDpiCanvas = highDpi.locator('canvas');
     const beforeHighDpiPan = await highDpiCanvas.screenshot();
-    await highDpi.getByTitle('Zoom In').click();
+    await highDpi.evaluate(() => {
+      const time = performance.now() + 1000;
+      Object.defineProperty(performance, 'now', { configurable: true, value: () => time });
+    });
+    try {
+      await highDpi.getByTitle('Zoom In').click();
+      await highDpi.waitForTimeout(100);
+      await highDpi.getByTitle('Zoom In').click();
+      await highDpi.waitForTimeout(100);
+    } finally {
+      await highDpi.evaluate(() => { delete performance.now; });
+    }
+    await highDpi.getByRole('button', { name: 'Export Image' }).click();
+    await highDpi.getByRole('combobox', { name: 'Export Format' }).click();
+    await highDpi.getByRole('option', { name: /SVG/ }).click();
+    const rapidZoomDownload = highDpi.waitForEvent('download');
+    await highDpi.getByRole('button', { name: 'Download' }).click();
+    const rapidZoomSvg = fs.readFileSync(await (await rapidZoomDownload).path(), 'utf8');
+    const rapidZoomMatch = await compareSvgToCanvas(highDpi, rapidZoomSvg);
+    check(rapidZoomMatch > 0.9, `canvas reflects the final rapid zoom (${Math.round(rapidZoomMatch * 100)}% sampled pixels)`);
     const highDpiBox = await highDpiCanvas.boundingBox();
     await highDpi.mouse.move(highDpiBox.x + highDpiBox.width / 2, highDpiBox.y + highDpiBox.height / 2);
     await highDpi.mouse.down();
@@ -970,6 +989,8 @@ async function main() {
       (await canvasStats(highDpi)).coloredFraction > 0.5,
     'high-DPI canvas stays rendered after zoom and pan');
     await highDpi.getByRole('button', { name: 'Export Image' }).click();
+    await highDpi.getByRole('combobox', { name: 'Export Format' }).click();
+    await highDpi.getByRole('option', { name: /PNG/ }).click();
     const highDpiDownload = highDpi.waitForEvent('download');
     await highDpi.getByRole('button', { name: 'Download' }).click();
     const imageBase64 = fs.readFileSync(await (await highDpiDownload).path()).toString('base64');
