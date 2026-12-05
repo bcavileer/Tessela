@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { TilingCanvas } from '@/components/tiling-canvas';
-import { TilingSidebar, TILING_DEFINITIONS } from '@/components/tiling-sidebar';
+import { TilingSidebar } from '@/components/tiling-sidebar';
 import { TilingControls } from '@/components/tiling-controls';
 import { PatternControls } from '@/components/pattern-controls';
 import { PWAInstallPrompt } from '@/components/pwa-install-prompt';
@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Grid3X3, HelpCircle, Settings, MousePointer, Maximize, Menu, X } from 'lucide-react';
 import tessellationBg from '@assets/tessela_header-min_1751503903193.png';
 import tessellaLogo from '@assets/android-icon-96x96.png';
+import { getTiling } from '@/lib/tilings';
 
 const INITIAL_STATE: TilingState = {
   currentTiling: 'hexagonal',
@@ -21,17 +22,14 @@ const INITIAL_STATE: TilingState = {
   tileSize: 40, // Larger tiles = fewer tiles = faster rendering
   rotation: 0,
   isLoading: false,
-  renderingMode: 'canvas2d',
+  tileSpacing: 0,
   patternParams: {
-    truncationLevel: 0.3,
-    squareSize: 1.0,
+    truncationLevel: 1.0,
     triangleType: 'equilateral',
     hexOrientation: 'pointy',
     penroseType: 'P3',
     iterations: 4,
-    octagonRatio: 1.0,
-    snubAngle: 15,
-    dodecagonSize: 1.0
+    snubChirality: 'right'
   }
 };
 
@@ -77,7 +75,7 @@ export default function Home() {
     const currentCanvas = document.querySelector('canvas');
     if (!currentCanvas) return;
 
-    const currentTilingDef = TILING_DEFINITIONS.find(t => t.id === tilingState.currentTiling);
+    const currentTilingDef = getTiling(tilingState.currentTiling);
     const timestamp = new Date().toISOString().slice(0, 19).replace(/:/g, '-');
     const filename = `tessella-${currentTilingDef?.name || tilingState.currentTiling}-${timestamp}`;
 
@@ -118,6 +116,7 @@ export default function Home() {
         rotation: tilingState.rotation,
         colorScheme: tilingState.colorScheme,
         showGridLines: tilingState.showGridLines,
+        tileSpacing: tilingState.tileSpacing,
         patternParams: tilingState.patternParams
       }
     );
@@ -189,7 +188,7 @@ export default function Home() {
     setSidebarCollapsed(!sidebarCollapsed);
   };
 
-  const currentTilingDef = TILING_DEFINITIONS.find(t => t.id === tilingState.currentTiling);
+  const currentTilingDef = getTiling(tilingState.currentTiling);
 
   return (
     <div className="tessella-app min-h-screen bg-gray-50 flex flex-col">

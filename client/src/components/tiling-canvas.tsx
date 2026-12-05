@@ -44,6 +44,8 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
   const isIdleTimeoutRef = useRef<NodeJS.Timeout>();
 
   // Initialize off-screen canvas for double buffering
+  const BUFFER_PAD_RATIO = 0.75; // rendered margin on each side of the viewport
+
   const initOffscreenCanvas = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return null;
@@ -53,17 +55,25 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
     }
     
     const offscreen = offscreenCanvasRef.current;
-    // Make offscreen canvas much larger than viewport for extensive panning range
-    const bufferSize = 2.5; // 150% larger on each side for wider pan range
-    offscreen.width = canvas.width * bufferSize;
-    offscreen.height = canvas.height * bufferSize;
+    // Offscreen canvas is larger than the viewport for pan range.
+    offscreen.width = Math.ceil(canvas.width * (1 + 2 * BUFFER_PAD_RATIO));
+    offscreen.height = Math.ceil(canvas.height * (1 + 2 * BUFFER_PAD_RATIO));
     
     return offscreen.getContext('2d');
   }, [canvasRef]);
 
   // Check if we need to re-render the offscreen buffer (non-pan changes)
   const needsBufferUpdate = useCallback(() => {
-    const currentStateKey = `${tilingState.currentTiling}-${Math.round(tilingState.zoomLevel * 10)}-${tilingState.colorScheme}-${tilingState.showGridLines}-${tilingState.tileSize}-${tilingState.rotation}-${tilingState.renderingMode}`;
+    const currentStateKey = [
+      tilingState.currentTiling,
+      tilingState.zoomLevel,
+      tilingState.colorScheme,
+      tilingState.showGridLines,
+      tilingState.tileSize,
+      tilingState.rotation,
+      tilingState.tileSpacing,
+      JSON.stringify(tilingState.patternParams),
+    ].join('|');
     
     if (currentStateKey !== lastTilingStateRef.current) {
       lastTilingStateRef.current = currentStateKey;
@@ -75,26 +85,31 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
   // Render tiles to off-screen buffer (expensive operation, only when needed)
   const renderToBuffer = useCallback(() => {
     const offscreenCtx = initOffscreenCanvas();
-    if (!offscreenCtx || !offscreenCanvasRef.current) return;
+    const canvas = canvasRef.current;
+    if (!offscreenCtx || !offscreenCanvasRef.current || !canvas) return;
 
     setIsRenderingActive(true);
-    const renderStart = performance.now();
     
     const offscreen = offscreenCanvasRef.current;
-    const renderer = new TilingRenderer(offscreenCtx, offscreen.width, offscreen.height);
-    
-    // Render with adjusted pan to center the pattern in the larger buffer
-    const bufferOffsetX = (offscreen.width - canvasRef.current!.width) / 2;
-    const bufferOffsetY = (offscreen.height - canvasRef.current!.height) / 2;
+    const padX = (offscreen.width - canvas.width) / 2;
+    const padY = (offscreen.height - canvas.height) / 2;
+    const renderer = new TilingRenderer(
+      offscreenCtx,
+      canvas.width,
+      canvas.height,
+      padX,
+      padY
+    );
     
     const { tileCount, renderTime } = renderer.renderTiling(tilingState.currentTiling, {
       zoomLevel: tilingState.zoomLevel,
-      panX: tilingState.panX - bufferOffsetX,
-      panY: tilingState.panY - bufferOffsetY,
+      panX: tilingState.panX,
+      panY: tilingState.panY,
       colorScheme: tilingState.colorScheme,
       showGridLines: tilingState.showGridLines,
       tileSize: tilingState.tileSize,
       rotation: tilingState.rotation,
+      tileSpacing: tilingState.tileSpacing,
       patternParams: tilingState.patternParams
     });
 
@@ -127,38 +142,49 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
     setIsRenderingActive(false);
   }, [tilingState, canvasRef, initOffscreenCanvas]);
 
-  // Fast blit from buffer to visible canvas (optimized for performance)
-  const blitToScreen = useCallback(() => {
+  // Fast blit from buffer to visible canvas (optimized for performance).
+  // Converts the world-space pan delta to screen pixels (zoom + rotation).
+  // Returns false when the pan has moved outside the buffered area.
+  const blitToScreen = useCallback((): boolean => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
     const offscreen = offscreenCanvasRef.current;
     
-    if (!ctx || !canvas || !offscreen) return;
+    if (!ctx || !canvas || !offscreen) return true;
 
-    // Calculate the pan offset from when buffer was rendered
-    const panDeltaX = tilingState.panX - lastPanState.current.panX;
-    const panDeltaY = tilingState.panY - lastPanState.current.panY;
+    // World pan delta since the buffer was rendered → screen pixels.
+    const dwx = tilingState.panX - lastPanState.current.panX;
+    const dwy = tilingState.panY - lastPanState.current.panY;
+    const theta = (tilingState.rotation * Math.PI) / 180;
+    const z = tilingState.zoomLevel;
+    const dx = (dwx * Math.cos(theta) - dwy * Math.sin(theta)) * z;
+    const dy = (dwx * Math.sin(theta) + dwy * Math.cos(theta)) * z;
     
-    // Calculate source coordinates in the buffer
-    const bufferOffsetX = (offscreen.width - canvas.width) / 2;
-    const bufferOffsetY = (offscreen.height - canvas.height) / 2;
-    const sourceX = bufferOffsetX - panDeltaX;
-    const sourceY = bufferOffsetY - panDeltaY;
+    const padX = (offscreen.width - canvas.width) / 2;
+    const padY = (offscreen.height - canvas.height) / 2;
+    const sourceX = padX - dx;
+    const sourceY = padY - dy;
+
+    // Pan exceeded the buffered area: caller must re-render the buffer.
+    if (
+      sourceX < 0 || sourceY < 0 ||
+      sourceX > 2 * padX || sourceY > 2 * padY
+    ) {
+      return false;
+    }
     
-    // Use faster fillRect instead of clearRect
     ctx.fillStyle = '#f9fafb';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     
-    // Optimized blit with integer coordinates
     ctx.drawImage(
       offscreen,
       Math.round(sourceX), Math.round(sourceY), canvas.width, canvas.height,
       0, 0, canvas.width, canvas.height
     );
     
-    // Track blits separately from expensive renders
     blitCount.current++;
-  }, [tilingState.panX, tilingState.panY, canvasRef]);
+    return true;
+  }, [tilingState.panX, tilingState.panY, tilingState.rotation, tilingState.zoomLevel, canvasRef]);
 
   // Set canvas to idle state after a delay
   const setIdleState = useCallback(() => {
@@ -188,14 +214,19 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
       clearTimeout(isIdleTimeoutRef.current);
     }
     
-    // Force initial buffer render if no offscreen canvas exists
+    // Re-render the buffer when settings changed, when it doesn't exist yet,
+    // or when panning has moved beyond the buffered area.
     if (!offscreenCanvasRef.current || needsBufferUpdate()) {
       renderToBuffer();
     }
     
     // Use requestAnimationFrame for the smoothest possible blitting
     requestAnimationFrame(() => {
-      blitToScreen();
+      if (!blitToScreen()) {
+        // Pan escaped the buffer: render at the new pan position and retry.
+        renderToBuffer();
+        blitToScreen();
+      }
       // Set idle state after rendering is complete
       setIdleState();
     });
@@ -226,6 +257,20 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
     }
   }, [canvasState, mousePos, onCanvasStateChange]);
 
+  // Convert a screen-pixel drag delta to a world-space pan delta
+  // (inverse of the renderer's rotate+zoom transform).
+  const screenDeltaToWorld = useCallback(
+    (dx: number, dy: number) => {
+      const theta = (-tilingState.rotation * Math.PI) / 180;
+      const z = tilingState.zoomLevel;
+      return {
+        x: (dx * Math.cos(theta) - dy * Math.sin(theta)) / z,
+        y: (dx * Math.sin(theta) + dy * Math.cos(theta)) / z,
+      };
+    },
+    [tilingState.rotation, tilingState.zoomLevel]
+  );
+
   const handleMouseDown = (e: React.MouseEvent) => {
     setIsPanning(true);
     setLastMousePos({ x: e.clientX, y: e.clientY });
@@ -246,10 +291,11 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
     if (isPanning) {
       const deltaX = e.clientX - lastMousePos.x;
       const deltaY = e.clientY - lastMousePos.y;
+      const world = screenDeltaToWorld(deltaX, deltaY);
       
       onStateChange({
-        panX: tilingState.panX + deltaX,
-        panY: tilingState.panY + deltaY
+        panX: tilingState.panX + world.x,
+        panY: tilingState.panY + world.y
       });
       
       setLastMousePos({ x: e.clientX, y: e.clientY });
@@ -315,10 +361,11 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
       const touch = e.touches[0];
       const deltaX = touch.clientX - lastMousePos.x;
       const deltaY = touch.clientY - lastMousePos.y;
+      const world = screenDeltaToWorld(deltaX, deltaY);
       
       onStateChange({
-        panX: tilingState.panX + deltaX,
-        panY: tilingState.panY + deltaY
+        panX: tilingState.panX + world.x,
+        panY: tilingState.panY + world.y
       });
       
       setLastMousePos({ x: touch.clientX, y: touch.clientY });

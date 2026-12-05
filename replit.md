@@ -30,24 +30,34 @@ This is a full-stack TypeScript web application that allows users to create and 
 - **Performance**: Optimized rendering with requestAnimationFrame
 
 ### Performance Architecture
-- **Double Buffering**: Off-screen canvas rendering with intelligent blit operations for buttery-smooth panning
-- **Buffer Management**: 2.5x viewport buffer size provides extensive pan range before expensive re-renders
+- **Double Buffering**: Off-screen canvas rendering with intelligent blit operations for smooth panning; the buffer automatically re-renders when panning moves beyond its extent
 - **Smart Rendering**: Separates expensive tile computation from fast pixel copying operations
 - **Idle Detection**: Automatic FPS counter reset to 0 after 500ms of inactivity with visual indicator
 - **60 FPS Limiting**: Throttled rendering prevents excessive GPU/CPU usage while maintaining smoothness
-- **Level-of-Detail (LOD)**: Increases tile size when zoomed out to reduce draw calls
-- **Viewport Culling**: Only generates tiles within visible area plus padding
-- **Canvas Optimization**: Batched operations, integer coordinate alignment, and efficient clearing
-- **GPU Acceleration**: WebGL option for 10-30x performance improvement
-- **Performance Notes**: Optimal performance in standalone browsers; Replit iframe environment has constraints
+- **Viewport-Driven Generation**: The renderer computes the visible world-space bounds (zoom/rotation aware) and generators only produce tiles covering that area; aperiodic tilings degrade detail gracefully at extreme zoom-out to stay within a tile budget
 
 ## Key Components
 
 ### Core Application Components
 1. **TilingCanvas**: Main canvas component handling rendering and user interactions
 2. **TilingControls**: UI controls for zoom, pan, rotation, and export functionality
-3. **TilingSidebar**: Pattern selection and information display
-4. **TilingRenderer**: Core rendering engine with mathematical tiling algorithms
+3. **TilingSidebar**: Pattern selection and information display (driven by the tiling registry)
+4. **TilingRenderer**: Slim canvas renderer that consumes tiles from the registry generators
+
+### Tiling Registry (client/src/lib/tilings/)
+Tile generation is separated from rendering. Each tiling is a **pure generator**
+`(bounds, tileSize, params) → Tile[]` registered in `lib/tilings/index.ts`
+together with its name, notation, category, and pattern-specific controls.
+Adding a new tiling = writing one generator file and adding a registry entry.
+
+Implemented tilings (all mathematically exact, verified by unit tests):
+- Regular: square (4.4.4.4), triangular (3.3.3.3.3.3, any triangle shape via point reflection), hexagonal (6.6.6, pointy/flat)
+- Semi-regular: truncated square (4.8.8, parametric truncation), trihexagonal (3.6.3.6 kagome), truncated hexagonal (3.12.12), snub square (3.3.4.3.4, left/right chirality)
+- Non-periodic: Penrose P2/P3 (Robinson-triangle substitution with half-tile merging), Penrose P1 (pentagon/boat/star φ² substitution with protruding children and deduplication), Ammann-Beenker (de Bruijn multigrid)
+
+### Testing
+- **Unit tests (Vitest)**: `npm test` — numeric geometry validation for every tiling: Monte-Carlo coverage (no gaps, no overlaps), edge-to-edge matching, substitution-rule area/angle conservation.
+- **Visual smoke tests (Playwright)**: `npm run test:e2e` — boots the dev server, renders all nine patterns, and asserts the canvas stays filled through parameter changes, far panning, and deep zoom-out. Screenshots are written to `e2e/screenshots/`.
 
 ### Data Layer
 1. **Storage Interface**: Abstracted storage layer with in-memory implementation
@@ -63,7 +73,7 @@ This is a full-stack TypeScript web application that allows users to create and 
 
 1. **User Interaction**: User selects tiling type and adjusts parameters
 2. **State Management**: React state updates trigger re-renders
-3. **Canvas Rendering**: TilingRenderer processes mathematical algorithms
+3. **Canvas Rendering**: TilingRenderer asks the registry generator for tiles covering the visible world bounds and draws them
 4. **Performance Optimization**: Canvas updates use requestAnimationFrame
 5. **Export Functionality**: Canvas data can be exported as PNG images
 

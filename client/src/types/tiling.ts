@@ -4,6 +4,7 @@ export type TilingType =
   | 'hexagonal' 
   | 'truncated-square' 
   | 'trihexagonal' 
+  | 'truncated-hexagonal' 
   | 'snub-square' 
   | 'penrose' 
   | 'ammann-beenker';
@@ -12,18 +13,8 @@ export type ColorScheme = 'default' | 'rainbow' | 'monochrome' | 'pastel' | 'oce
 
 export type AnimationSpeed = 'slow' | 'normal' | 'fast' | 'instant';
 
-export type RenderingMode = 'canvas2d' | 'webgl';
-
-export interface TilingDefinition {
-  id: TilingType;
-  name: string;
-  notation: string;
-  type: 'Regular' | 'Semi-Regular' | 'Non-Periodic';
-  periodic: boolean;
-  symmetryGroup: string;
-  description: string;
-  icon: string;
-}
+// Tiling metadata (name, notation, category, description, controls) lives in
+// the tiling registry: client/src/lib/tilings/index.ts
 
 export interface TilingState {
   currentTiling: TilingType;
@@ -36,15 +27,16 @@ export interface TilingState {
   tileSize: number;
   rotation: number;
   isLoading: boolean;
-  renderingMode: RenderingMode;
+  /** Universal "grout" spacing: fraction (0–0.4) each tile shrinks toward its centroid. */
+  tileSpacing: number;
   // Pattern-specific parameters
   patternParams: PatternParameters;
 }
 
 export interface PatternParameters {
-  // Truncated Square specific
-  truncationLevel?: number; // 0-1, how much to truncate
-  squareSize?: number; // Relative size of squares vs octagons
+  // Truncated Square specific: 0–1, fraction of the maximum corner cut.
+  // 1.0 produces the regular 4.8.8 tiling; 0 degenerates to the square tiling.
+  truncationLevel?: number;
   
   // Triangular specific
   triangleType?: 'equilateral' | 'isosceles' | 'scalene';
@@ -56,14 +48,8 @@ export interface PatternParameters {
   penroseType?: 'P1' | 'P2' | 'P3';
   iterations?: number; // Number of substitution iterations
   
-  // Ammann-Beenker specific
-  octagonRatio?: number; // Ratio of octagon to square size
-  
-  // Snub Square specific
-  snubAngle?: number; // Angle of rotation for snub configuration
-  
-  // Trihexagonal specific
-  dodecagonSize?: number; // Relative size of dodecagons
+  // Snub Square specific: mirror image selection
+  snubChirality?: 'left' | 'right';
 }
 
 export interface CanvasState {
@@ -84,4 +70,9 @@ export interface Tile {
   vertices: Point[];
   center: Point;
   color?: string;
+  /**
+   * Optional shape-class index set by generators (e.g. thick vs thin Penrose
+   * rhombi). Used by color schemes to give each shape class a stable color.
+   */
+  colorIndex?: number;
 }

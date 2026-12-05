@@ -1,4 +1,4 @@
-import { TilingType, TilingDefinition } from "@/types/tiling";
+import { TilingType } from "@/types/tiling";
 import { Button } from "@/components/ui/button";
 import {
   Accordion,
@@ -16,98 +16,9 @@ import {
   Star,
   Sparkles,
   Grid2X2,
+  Circle,
 } from "lucide-react";
-
-const TILING_DEFINITIONS: TilingDefinition[] = [
-  {
-    id: "square",
-    name: "Square Tiling",
-    notation: "4.4.4.4",
-    type: "Regular",
-    periodic: true,
-    symmetryGroup: "p4m",
-    description:
-      "The square tiling is the simplest regular tiling of the plane by squares. Each vertex is surrounded by four squares.",
-    icon: "grid_view",
-  },
-  {
-    id: "triangular",
-    name: "Triangular Tiling",
-    notation: "3.3.3.3.3.3",
-    type: "Regular",
-    periodic: true,
-    symmetryGroup: "p6m",
-    description:
-      "The triangular tiling consists of regular triangles arranged so that six triangles meet at each vertex.",
-    icon: "change_history",
-  },
-  {
-    id: "hexagonal",
-    name: "Hexagonal Tiling",
-    notation: "6.6.6",
-    type: "Regular",
-    periodic: true,
-    symmetryGroup: "p6m",
-    description:
-      "The hexagonal tiling is a regular tiling of the plane by hexagons. Each vertex is surrounded by three hexagons.",
-    icon: "hexagon",
-  },
-  {
-    id: "truncated-square",
-    name: "Truncated Square",
-    notation: "4.8.8",
-    type: "Semi-Regular",
-    periodic: true,
-    symmetryGroup: "p4m",
-    description:
-      "A semi-regular tiling with squares and regular octagons, where each vertex has one square and two octagons.",
-    icon: "crop_square",
-  },
-  {
-    id: "trihexagonal",
-    name: "Trihexagonal",
-    notation: "3.12.12",
-    type: "Semi-Regular",
-    periodic: true,
-    symmetryGroup: "p6m",
-    description:
-      "A semi-regular tiling combining triangles and dodecagons in a specific pattern.",
-    icon: "pentagon",
-  },
-  {
-    id: "snub-square",
-    name: "Snub Square",
-    notation: "3.3.4.3.4",
-    type: "Semi-Regular",
-    periodic: true,
-    symmetryGroup: "p4g",
-    description:
-      "A semi-regular tiling with a mix of triangles and squares in a snub configuration.",
-    icon: "star",
-  },
-  {
-    id: "penrose",
-    name: "Penrose Tiling",
-    notation: "Aperiodic",
-    type: "Non-Periodic",
-    periodic: false,
-    symmetryGroup: "D5",
-    description:
-      "A famous aperiodic tiling discovered by Roger Penrose, exhibiting fivefold rotational symmetry.",
-    icon: "scatter_plot",
-  },
-  {
-    id: "ammann-beenker",
-    name: "Ammann-Beenker",
-    notation: "Octagonal",
-    type: "Non-Periodic",
-    periodic: false,
-    symmetryGroup: "D8",
-    description:
-      "An aperiodic tiling based on octagonal symmetry, discovered by Robert Ammann and F.P.M. Beenker.",
-    icon: "apps",
-  },
-];
+import { TILING_REGISTRY, TilingEntry } from "@/lib/tilings";
 
 // Map tiling types to their icon components
 const TILING_ICONS: Record<TilingType, React.ComponentType<{ className?: string }>> = {
@@ -116,6 +27,7 @@ const TILING_ICONS: Record<TilingType, React.ComponentType<{ className?: string 
   hexagonal: Hexagon,
   "truncated-square": Square,
   trihexagonal: Pentagon,
+  "truncated-hexagonal": Circle,
   "snub-square": Star,
   penrose: Sparkles,
   "ammann-beenker": Grid2X2,
@@ -130,15 +42,15 @@ export function TilingSidebar({
   currentTiling,
   onTilingSelect,
 }: TilingSidebarProps) {
-  const regularTilings = TILING_DEFINITIONS.filter((t) => t.type === "Regular");
-  const semiRegularTilings = TILING_DEFINITIONS.filter(
-    (t) => t.type === "Semi-Regular",
+  const regularTilings = TILING_REGISTRY.filter((t) => t.category === "Regular");
+  const semiRegularTilings = TILING_REGISTRY.filter(
+    (t) => t.category === "Semi-Regular",
   );
-  const nonPeriodicTilings = TILING_DEFINITIONS.filter(
-    (t) => t.type === "Non-Periodic",
+  const nonPeriodicTilings = TILING_REGISTRY.filter(
+    (t) => t.category === "Non-Periodic",
   );
 
-  const renderTilingButton = (tiling: TilingDefinition) => {
+  const renderTilingButton = (tiling: TilingEntry) => {
     const IconComponent = TILING_ICONS[tiling.id] || Grid3X3;
     const isSelected = currentTiling === tiling.id;
 
@@ -235,4 +147,3 @@ export function TilingSidebar({
   );
 }
 
-export { TILING_DEFINITIONS };
