@@ -104,8 +104,8 @@ links restore with rotation and color timing linked.
 
 ## Development
 
-Use Node.js 24 (the version used by CI). The tooling also supports Node.js
-22.12+ within the Node 22 release line and Node.js 26 or newer.
+Use Node.js 26 (the version used by CI). The tooling also supports Node.js
+22.12+ within the Node 22 release line, Node.js 24 and Node.js 26 or newer.
 
 ```bash
 npm install
@@ -121,6 +121,30 @@ npm run build      # production build
 
 If a local Vite server is already running for this project, the browser suite
 can reuse it with `E2E_BASE_URL=http://localhost:5000/ npm run test:e2e`.
+
+### Development container
+
+To keep Node.js and the project dependencies out of your host installation,
+open the project in a VS Code dev container:
+
+1. Install a container engine and the VS Code Dev Containers extension. On
+   Windows, Podman Desktop works with a running Podman machine; set VS Code's
+   **Dev Containers: Docker Path** to `podman`. Alternative container CLIs are
+   not officially supported by VS Code.
+2. Open this folder in VS Code and select **Dev Containers: Reopen in Container**
+   from the Command Palette. The first setup installs npm packages and
+   Playwright Chromium with its Linux dependencies.
+3. Use the commands above in the container terminal. The browser and Worker
+   tests need no separate browser installation. Run `npm run dev` for the
+   website, or `npx wrangler dev --local` for the Worker; VS Code forwards
+   ports 5000 and 8787 respectively to your host.
+
+The source remains in your project folder. Linux `node_modules` lives in a
+container-managed volume, although an empty mount-point folder may appear on
+the host. Images, the volume, and Podman's VM still use local disk space.
+To reinstall packages, run `npm ci` in the container; this replaces the
+contents of the dependency volume without deleting source files. Rebuild the
+container from the Command Palette if its configuration changes.
 
 ### Adding a new tiling
 
