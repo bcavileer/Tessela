@@ -4,6 +4,7 @@ import { TilingSidebar } from '@/components/tiling-sidebar';
 import { TilingControls } from '@/components/tiling-controls';
 import { PatternControls } from '@/components/pattern-controls';
 import { TilingAbout } from '@/components/tiling-about';
+import { TilingInspector } from '@/components/tiling-inspector';
 import { PWAInstallPrompt } from '@/components/pwa-install-prompt';
 import { TilingState, TilingType, CanvasState } from '@/types/tiling';
 import { Button } from '@/components/ui/button';
@@ -324,6 +325,7 @@ export default function Home() {
             
             <div className="flex items-center space-x-3">
               <TilingAbout tilingState={tilingState} />
+              <TilingInspector tilingState={tilingState} />
               <div className="text-sm text-gray-500">
                 <span className="font-mono">Scale: {Math.round(tilingState.zoomLevel * 100)}%</span>
               </div>

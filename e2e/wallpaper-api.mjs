@@ -42,6 +42,23 @@ try {
   browser = await chromium.launch();
   const page = await browser.newPage();
 
+  const inspection = await request('/inspect?tiling=square&width=240&height=240&tileSize=40', '192.0.2.8');
+  const report = await inspection.json();
+  check(inspection.ok && inspection.headers.get('content-type').includes('application/json') &&
+    report.schemaVersion === 1 && report.tiling.id === 'square' &&
+    report.summary.tileCount > 0 && report.summary.unmatchedInteriorEdgeCount === 0 &&
+    report.coverage.gapSampleCount === 0 && report.coverage.overlapSampleCount === 0,
+  'inspection endpoint returns structured geometry diagnostics');
+  const penroseInspection = await request(
+    '/inspect?tiling=penrose&penroseType=P1&iterations=4&width=240&height=240&tileSize=40',
+    '192.0.2.9'
+  );
+  const penroseReport = await penroseInspection.json();
+  check(penroseInspection.ok && penroseReport.request.parameters.penroseType === 'P1' &&
+    Number(penroseReport.summary.polygonCounts['5']) > 0 &&
+    Number(penroseReport.summary.polygonCounts['10']) > 0,
+  'inspection endpoint applies pattern-specific parameters');
+
   const vector = await request('/wallpaper?format=svg&width=300&height=200&tiling=square&rotation=45&tileSpacing=0.2&showGridLines=false');
   const svg = await vector.text();
   const info = await page.evaluate((text) => {
@@ -114,11 +131,15 @@ try {
     `${format.toUpperCase()} is a decoded, nonblank 4K wallpaper`);
   }
 
-  for (const tiling of [
+  for (const [index, tiling] of [
     'square', 'triangular', 'hexagonal', 'truncated-square', 'trihexagonal',
-    'truncated-hexagonal', 'snub-square', 'penrose', 'ammann-beenker',
-  ]) {
-    const response = await request(`/wallpaper?format=svg&width=320&height=240&tiling=${tiling}`, '192.0.2.5');
+    'elongated-triangular',
+    'snub-hexagonal', 'truncated-hexagonal', 'snub-square', 'penrose', 'ammann-beenker',
+  ].entries()) {
+    const response = await request(
+      `/wallpaper?format=svg&width=320&height=240&tiling=${tiling}`,
+      `192.0.2.${30 + index}`
+    );
     const text = await response.text();
     check(response.ok && text.includes('<polygon ') && !text.includes('<image '), `${tiling} produces vector tiles`);
   }
@@ -131,7 +152,12 @@ try {
   check(detailed.ok && detailedSize[0] === 3840 && detailedSize[1] === 2160,
     'maximum-detail Penrose P1 produces a 4K JPEG');
 
-  for (const [path, status] of [
+  for (const [index, [path, status]] of [
+    ['/inspect?tiling=unknown', 400],
+    ['/inspect?width=999', 400],
+    ['/inspect?width=1&width=2', 400],
+    ['/inspect?colorScheme=rainbow', 400],
+    ['/inspect?width=500&height=500&tileSize=10', 400],
     ['/wallpaper?width=9999', 400],
     ['/wallpaper?width=1&width=2', 400],
     ['/wallpaper?format=gif', 400],
@@ -139,10 +165,11 @@ try {
     ['/wallpaper?zoom=0.1&tileSize=10', 400],
     ['/wallpaper?unexpected=1', 400],
     ['/other', 404],
-  ]) {
-    check((await request(path, '192.0.2.2')).status === status, `${path} returns ${status}`);
+  ].entries()) {
+    check((await request(path, `192.0.2.${10 + index}`)).status === status, `${path} returns ${status}`);
   }
   check((await request('/wallpaper', '192.0.2.3', { method: 'POST' })).status === 405, 'unsupported method returns 405');
+  check((await request('/inspect', '192.0.2.3', { method: 'POST' })).status === 405, 'inspection rejects unsupported methods');
   let limited;
   for (let i = 0; i < 11; i++) {
     limited = await request('/wallpaper?width=10&height=10', '192.0.2.4');

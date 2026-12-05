@@ -27,6 +27,8 @@ const PATTERNS = [
   'Hexagonal Tiling',
   'Truncated Square',
   'Trihexagonal',
+  'Elongated Triangular',
+  'Snub Hexagonal',
   'Truncated Hexagonal',
   'Snub Square',
   'Penrose Tiling',
@@ -269,6 +271,16 @@ async function main() {
     await page.getByRole('combobox', { name: 'Hexagon Orientation' }).click();
     await page.getByRole('option', { name: 'Flat Top' }).click();
     check((await page.getByRole('combobox', { name: 'Hexagon Orientation' }).innerText()).includes('Flat Top'), 'pattern-specific option can be selected');
+    await page.getByRole('button', { name: 'Inspect geometry' }).click();
+    const inspectionDialog = page.getByRole('dialog', { name: 'Geometry inspection' });
+    await inspectionDialog.waitFor();
+    check(await inspectionDialog.getByText(/points sampled/).isVisible(), 'geometry inspector reports sampled diagnostics');
+    await inspectionDialog.getByRole('button', { name: 'Copy JSON report' }).click();
+    const inspectionJson = await page.evaluate(() => navigator.clipboard.readText());
+    check(JSON.parse(inspectionJson).schemaVersion === 1, 'geometry inspector copies a versioned JSON report');
+    check(await inspectionDialog.getByRole('status').filter({ hasText: 'JSON report copied' }).isVisible(),
+      'geometry inspector confirms successful copying');
+    await page.keyboard.press('Escape');
     await page.waitForTimeout(400);
     const viewBeforeRandomize = await page.evaluate(() => {
       const p = new URLSearchParams(location.search);

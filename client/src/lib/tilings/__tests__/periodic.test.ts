@@ -6,6 +6,8 @@ import { triangularTiling } from '../triangular';
 import { hexagonalTiling } from '../hexagonal';
 import { truncatedSquareTiling } from '../truncated-square';
 import { trihexagonalTiling } from '../trihexagonal';
+import { elongatedTriangularTiling } from '../elongated-triangular';
+import { snubHexagonalTiling } from '../snub-hexagonal';
 import { truncatedHexagonalTiling } from '../truncated-hexagonal';
 import { snubSquareTiling } from '../snub-square';
 import { checkCoverage, checkEdgeToEdge } from './helpers';
@@ -59,6 +61,15 @@ describe('periodic tilings are valid tessellations', () => {
 
   it('trihexagonal (kagome)', () => {
     expectValidTiling(trihexagonalTiling);
+  });
+
+  it('elongated triangular', () => {
+    expectValidTiling(elongatedTriangularTiling);
+  });
+
+  it('snub hexagonal (both chiralities)', () => {
+    expectValidTiling(snubHexagonalTiling, { snubChirality: 'right' });
+    expectValidTiling(snubHexagonalTiling, { snubChirality: 'left' });
   });
 
   it('truncated hexagonal', () => {

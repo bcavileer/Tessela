@@ -50,14 +50,25 @@ Tile generation is separated from rendering. Each tiling is a **pure generator**
 together with its name, notation, category, and pattern-specific controls.
 Adding a new tiling = writing one generator file and adding a registry entry.
 
-Implemented tilings (all mathematically exact, verified by unit tests):
+Implemented tilings (geometry tests provide finite numeric checks; they do not
+prove full-plane coverage or aperiodic matching rules):
 - Regular: square (4.4.4.4), triangular (3.3.3.3.3.3, any triangle shape via point reflection), hexagonal (6.6.6, pointy/flat)
-- Semi-regular: truncated square (4.8.8, parametric truncation), trihexagonal (3.6.3.6 kagome), truncated hexagonal (3.12.12), snub square (3.3.4.3.4, left/right chirality)
+- Semi-regular: truncated square (4.8.8, parametric truncation), trihexagonal (3.6.3.6 kagome), elongated triangular (3.3.3.4.4), snub hexagonal (3.3.3.3.6, left/right chirality), truncated hexagonal (3.12.12), snub square (3.3.4.3.4, left/right chirality)
 - Non-periodic: Penrose P2/P3 (Robinson-triangle substitution with half-tile merging), Penrose P1 (pentagon/boat/star φ² substitution with protruding children and deduplication), Ammann-Beenker (de Bruijn multigrid)
 
 ### Testing
 - **Unit tests (Vitest)**: `npm test` — numeric geometry validation for every tiling: Monte-Carlo coverage (no gaps, no overlaps), edge-to-edge matching, substitution-rule area/angle conservation.
 - **Visual smoke tests (Playwright)**: `npm run test:e2e` — boots the dev server, renders all nine patterns, and asserts the canvas stays filled through parameter changes, far panning, and deep zoom-out. Screenshots are written to `e2e/screenshots/`.
+
+### Geometry inspection
+`client/src/lib/tilings/inspection.ts` provides deterministic, versioned JSON
+summaries over a bounded generated patch. The website's optional Inspect dialog,
+`npm run --silent inspect`, and the Cloudflare Worker's `GET /inspect` endpoint
+share this implementation. Reports include polygon/vertex/edge counts,
+vertex-side configurations, interior angle checks, edge anomalies, and
+deterministic sampled gap/overlap diagnostics. They explicitly describe their
+finite-patch and coordinate-tolerance limitations; a clean report is not a
+proof of an infinite tiling or of matching rules.
 
 ### Data Layer
 1. **Storage Interface**: Abstracted storage layer with in-memory implementation

@@ -4,6 +4,8 @@ export type TilingType =
   | 'hexagonal' 
   | 'truncated-square' 
   | 'trihexagonal' 
+  | 'elongated-triangular'
+  | 'snub-hexagonal'
   | 'truncated-hexagonal' 
   | 'snub-square' 
   | 'penrose' 

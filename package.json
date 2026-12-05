@@ -14,7 +14,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "node e2e/visual-check.mjs",
-    "test:worker": "node e2e/wallpaper-api.mjs"
+    "test:worker": "node e2e/wallpaper-api.mjs",
+    "inspect": "node scripts/inspect-tiling.mjs"
   },
   "dependencies": {
     "jpeg-js": "^0.4.4",

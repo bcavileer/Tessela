@@ -15,7 +15,7 @@ unverified.
 | Category | Patterns |
 |---|---|
 | Regular | Square `4.4.4.4` · Triangular `3.3.3.3.3.3` · Hexagonal `6.6.6` |
-| Semi-regular | Truncated Square `4.8.8` · Trihexagonal `3.6.3.6` (kagome) · Truncated Hexagonal `3.12.12` · Snub Square `3.3.4.3.4` |
+| Semi-regular | Truncated Square `4.8.8` · Trihexagonal `3.6.3.6` (kagome) · Elongated Triangular `3.3.3.4.4` · Snub Hexagonal `3.3.3.3.6` · Truncated Hexagonal `3.12.12` · Snub Square `3.3.4.3.4` |
 | Aperiodic | Penrose **P1** (pentagons/boats/stars), **P2** (kites & darts), **P3** (rhombi) · Ammann–Beenker (octagonal) |
 
 Highlights:
@@ -69,6 +69,7 @@ npm test           # Vitest geometry suites (coverage, edge-matching, substituti
 npx playwright install --with-deps chromium # install the browser and OS dependencies
 npm run test:e2e   # Playwright visual smoke tests (all patterns + interactions)
 npm run test:worker # local Cloudflare Worker API tests, including 4K images
+npm run --silent inspect -- --tiling square # inspect a bounded sample as JSON
 npm run check      # TypeScript
 npm run build      # production build
 ```
@@ -120,6 +121,34 @@ DNS and obtaining approval. Leave `cavileer.com` untouched. The Worker uses
 Workers Paid and can incur usage charges; configure account spending alerts
 or limits. Deploy updates explicitly with `npx wrangler deploy`; GitHub Pages
 deployment does not deploy the Worker.
+
+### Geometry inspection for people and agents
+
+The **Inspect** dialog reports polygon, vertex, edge, vertex-configuration,
+sampled-coverage and angle-sum diagnostics for a bounded patch. Copy the
+versioned JSON report for scripts or agents. These are finite-patch diagnostics:
+a clean report does not prove complete coverage of the plane or aperiodic
+matching rules.
+
+Run the same inspection locally as JSON:
+
+```bash
+npm run --silent inspect -- --tiling square --width 320 --height 240 --tile-size 40
+```
+
+The local command and remote endpoint use the same inspection implementation.
+After deploying the Worker update, the remote endpoint accepts `GET /inspect` with `tiling`, `width`, `height`,
+`tileSize`, and the pattern-specific parameters documented under Sharing a
+view. Width and height are bounded to 10–500 world units; requests that exceed
+the geometry budget are rejected. For example:
+
+```bash
+curl --fail 'https://tessella-wallpaper.bcavileer.workers.dev/inspect?tiling=square&width=320&height=240&tileSize=40'
+```
+
+The JSON response has `schemaVersion: 1`, a deterministic summary, structured
+diagnostics, and explicit limitations. Coordinate matching uses a reported
+tolerance; sampled gap/overlap checks are diagnostic, not mathematical proof.
 
 ## Deployment
 

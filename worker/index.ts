@@ -3,6 +3,7 @@ import resvgWasm from '@resvg/resvg-wasm/index_bg.wasm';
 import { encode as encodeJpeg } from 'jpeg-js';
 import { readPermalink } from '../client/src/lib/permalink';
 import { renderTilingSvg } from '../client/src/lib/tiling-svg';
+import { inspectTiling } from '../client/src/lib/tilings/inspection';
 
 interface Env {
   RATE_LIMITER: { limit(options: { key: string }): Promise<{ success: boolean }> };
@@ -13,6 +14,10 @@ const parameters = new Set([
   'colorScheme', 'showGridLines', 'tileSize', 'rotation', 'tileSpacing',
   'truncationLevel', 'triangleType', 'hexOrientation', 'penroseType',
   'iterations', 'snubChirality',
+]);
+const inspectionParameters = new Set([
+  'tiling', 'width', 'height', 'tileSize', 'truncationLevel', 'triangleType',
+  'hexOrientation', 'penroseType', 'iterations', 'snubChirality',
 ]);
 let initialized: Promise<void> | undefined;
 
@@ -44,16 +49,64 @@ function rasterize(svg: string, png: boolean): Uint8Array {
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
-    if (url.pathname !== '/wallpaper') return error('Not found', 404);
+    const inspection = url.pathname === '/inspect';
+    if (!inspection && url.pathname !== '/wallpaper') return error('Not found', 404);
     if (request.method !== 'GET') return error('Only GET is supported', 405);
 
     const ip = request.headers.get('CF-Connecting-IP');
     if (!ip) return error('Client address is unavailable', 400);
     if (!(await env.RATE_LIMITER.limit({ key: ip })).success) return error('Rate limit exceeded', 429);
 
+    const allowedParameters = inspection ? inspectionParameters : parameters;
     for (const [key] of url.searchParams) {
-      if (!parameters.has(key) || url.searchParams.getAll(key).length !== 1) {
+      if (!allowedParameters.has(key) || url.searchParams.getAll(key).length !== 1) {
         return error(`Unknown or repeated parameter: ${key}`, 400);
+      }
+    }
+
+    if (inspection) {
+      const { state, invalid } = readPermalink(url.search);
+      if (invalid.length) return error(`Invalid parameters: ${invalid.join(', ')}`, 400);
+      const width = Number(url.searchParams.get('width') ?? '320');
+      const height = Number(url.searchParams.get('height') ?? '240');
+      if (
+        !Number.isFinite(width) || !Number.isFinite(height) ||
+        width < 10 || height < 10 || width > 500 || height > 500
+      ) {
+        return error('Inspection width and height must be between 10 and 500 world units', 400);
+      }
+      const area = width * height;
+      const densityFactor = state.currentTiling === 'penrose'
+        ? 12
+        : state.currentTiling === 'ammann-beenker' ? 5 : 6;
+      if (area / (state.tileSize ** 2) * densityFactor > 10_000) {
+        return error('Inspection settings exceed the geometry budget', 400);
+      }
+
+      const cache = await caches.open('tessella-wallpaper');
+      const cached = await cache.match(request);
+      if (cached) return cached;
+      try {
+        const report = inspectTiling(
+          state.currentTiling,
+          { minX: -width / 2, minY: -height / 2, maxX: width / 2, maxY: height / 2 },
+          state.tileSize,
+          state.patternParams,
+          128
+        );
+        const response = new Response(JSON.stringify(report), {
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'public, max-age=3600',
+            'X-Content-Type-Options': 'nosniff',
+          },
+        });
+        ctx.waitUntil(cache.put(request, response.clone()));
+        return response;
+      } catch (cause) {
+        if (cause instanceof RangeError) return error(cause.message, 400);
+        console.error('Geometry inspection failed', cause);
+        return error('Geometry inspection failed', 500);
       }
     }
 

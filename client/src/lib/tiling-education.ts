@@ -60,6 +60,18 @@ const education: Record<TilingType, Education> = {
     tryThis: 'Follow the alternating triangles and hexagons around a corner.',
     source: semiregular,
   },
+  'elongated-triangular': {
+    overview: 'Rows of squares are separated by bands of equilateral triangles.',
+    detail: 'Three triangles and two squares meet at each vertex, giving the configuration 3.3.3.4.4.',
+    tryThis: 'Trace a vertex where two squares meet, then count the three triangles around it.',
+    source: semiregular,
+  },
+  'snub-hexagonal': {
+    overview: 'Four triangles and a hexagon meet at each corner in a repeating, handed pattern.',
+    detail: 'Its vertex notation is 3.3.3.3.6: four equilateral triangles and one regular hexagon. The two forms are mirror images.',
+    tryThis: 'Switch handedness and inspect how the triangle clusters wrap around each hexagon.',
+    source: semiregular,
+  },
   'truncated-hexagonal': {
     overview: 'Triangles and twelve-sided polygons, called dodecagons, share the plane.',
     detail: 'At each corner one triangle meets two dodecagons, giving the vertex notation 3.12.12. It is a semiregular tiling.',

@@ -27,6 +27,8 @@ const TILING_ICONS: Record<TilingType, React.ComponentType<{ className?: string 
   hexagonal: Hexagon,
   "truncated-square": Square,
   trihexagonal: Pentagon,
+  "elongated-triangular": Triangle,
+  "snub-hexagonal": Hexagon,
   "truncated-hexagonal": Circle,
   "snub-square": Star,
   penrose: Sparkles,
