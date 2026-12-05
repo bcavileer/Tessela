@@ -321,6 +321,7 @@ async function main() {
     await page.getByRole('button', { name: 'Inspect geometry' }).click();
     const inspectionDialog = page.getByRole('dialog', { name: 'Geometry inspection' });
     await inspectionDialog.waitFor();
+    await inspectionDialog.getByText(/points sampled/).waitFor();
     check(await inspectionDialog.getByText(/points sampled/).isVisible(), 'geometry inspector reports sampled diagnostics');
     await inspectionDialog.getByRole('button', { name: 'Copy JSON report' }).click();
     const inspectionJson = await page.evaluate(() => navigator.clipboard.readText());
@@ -793,6 +794,7 @@ async function main() {
     check(await drawer.isVisible(), 'nested export dialog closes without closing the drawer');
     await mobile.keyboard.press('Escape');
     await drawer.waitFor({ state: 'hidden' });
+    await mobileControls.and(mobile.locator(':focus')).waitFor();
     check(await mobileControls.evaluate((button) => document.activeElement === button), 'Escape closes drawer and restores focus');
     check(await mobile.getByRole('heading', { name: 'Triangular Tiling' }).isVisible(),
       'selected pattern persists after closing the drawer');
@@ -801,10 +803,12 @@ async function main() {
       'pattern options persist after reopening the drawer');
     await mobile.mouse.click(375, 400);
     await drawer.waitFor({ state: 'hidden' });
+    await mobileControls.and(mobile.locator(':focus')).waitFor();
     check(await mobileControls.evaluate((button) => document.activeElement === button), 'backdrop dismisses drawer and restores focus');
     await mobileControls.click();
     await drawer.getByRole('button', { name: 'Close controls' }).click();
     await drawer.waitFor({ state: 'hidden' });
+    await mobileControls.and(mobile.locator(':focus')).waitFor();
     check(await mobileControls.evaluate((button) => document.activeElement === button), 'close button dismisses drawer and restores focus');
     const mobileStatus = mobile.getByRole('button', { name: 'Status', exact: true });
     check(await mobileStatus.getAttribute('aria-expanded') === 'false', 'mobile status starts collapsed');
@@ -829,6 +833,7 @@ async function main() {
     check(await canvasFitsContainer(mobile), 'mobile canvas fills fullscreen');
     await mobile.getByTitle('Exit Fullscreen').click();
     await mobile.waitForFunction(() => !document.fullscreenElement);
+    await mobile.getByTitle('Toggle Fullscreen').and(mobile.locator(':focus')).waitFor();
     check(await mobile.getByTitle('Toggle Fullscreen').evaluate((button) => document.activeElement === button),
       'mobile fullscreen restores focus');
     await mobileControls.click();
