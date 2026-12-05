@@ -108,10 +108,18 @@ pan positions outside ±10,000 are rejected to limit work. Requests are limited
 to approximately 10 per minute per client per Cloudflare location; the limit
 is not a global spending cap. Successful responses are cached for one hour.
 
-The target hostname is `tessela.cavileer.com`; configure a route or custom
-domain separately after verifying existing DNS and obtaining deployment
-approval. The Worker uses the paid Workers plan and can incur usage charges.
-Configure account spending alerts or limits before making the API public.
+The test API is deployed at `https://tessella-wallpaper.bcavileer.workers.dev`:
+
+```bash
+curl --fail -o wallpaper.png 'https://tessella-wallpaper.bcavileer.workers.dev/wallpaper?tiling=penrose&penroseType=P3&width=3840&height=2160&format=png'
+```
+
+The intended website hostname is `tessella.cavileer.net`; the API's custom
+hostname is still undecided. Configure custom domains separately after checking
+DNS and obtaining approval. Leave `cavileer.com` untouched. The Worker uses
+Workers Paid and can incur usage charges; configure account spending alerts
+or limits. Deploy updates explicitly with `npx wrangler deploy`; GitHub Pages
+deployment does not deploy the Worker.
 
 ## Deployment
 

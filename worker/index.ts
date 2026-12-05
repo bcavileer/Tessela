@@ -1,7 +1,6 @@
 import { initWasm, Resvg } from '@resvg/resvg-wasm';
 import resvgWasm from '@resvg/resvg-wasm/index_bg.wasm';
-import encodeJpeg, { init as initJpeg } from '@jsquash/jpeg/encode.js';
-import jpegWasm from '@jsquash/jpeg/codec/enc/mozjpeg_enc.wasm';
+import { encode as encodeJpeg } from 'jpeg-js';
 import { readPermalink } from '../client/src/lib/permalink';
 import { renderTilingSvg } from '../client/src/lib/tiling-svg';
 
@@ -19,13 +18,27 @@ let initialized: Promise<void> | undefined;
 
 function initialize(): Promise<void> {
   if (!initialized) {
-    initialized = Promise.all([initWasm(resvgWasm), initJpeg(jpegWasm)]).then(() => undefined);
+    initialized = initWasm(resvgWasm);
   }
   return initialized;
 }
 
 function error(message: string, status: number): Response {
   return Response.json({ error: message }, { status });
+}
+
+function rasterize(svg: string, png: boolean): Uint8Array {
+  const renderer = new Resvg(svg);
+  try {
+    const image = renderer.render();
+    try {
+      return png ? image.asPng() : image.pixels;
+    } finally {
+      image.free();
+    }
+  } finally {
+    renderer.free();
+  }
 }
 
 export default {
@@ -75,20 +88,13 @@ export default {
         contentType = 'image/svg+xml';
       } else {
         await initialize();
-        const renderer = new Resvg(svg);
-        const image = renderer.render();
-        try {
-          if (format === 'png') {
-            body = image.asPng();
-            contentType = 'image/png';
-          } else {
-            const pixels = new Uint8ClampedArray(image.pixels);
-            body = await encodeJpeg({ data: pixels, width, height }, { quality: 90 });
-            contentType = 'image/jpeg';
-          }
-        } finally {
-          image.free();
-          renderer.free();
+        if (format === 'png') {
+          body = rasterize(svg, true);
+          contentType = 'image/png';
+        } else {
+          const pixels = rasterize(svg, false);
+          body = encodeJpeg({ data: pixels, width, height }, 90).data;
+          contentType = 'image/jpeg';
         }
       }
       const response = new Response(body, {
