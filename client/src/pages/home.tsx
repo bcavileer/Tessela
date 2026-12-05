@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { TilingCanvas } from '@/components/tiling-canvas';
 import { TilingSidebar } from '@/components/tiling-sidebar';
 import { TilingControls } from '@/components/tiling-controls';
@@ -10,31 +10,22 @@ import { Grid3X3, HelpCircle, Settings, MousePointer, Maximize, Menu, X } from '
 import tessellationBg from '@assets/tessela_header.webp';
 import tessellaLogo from '@assets/android-icon-96x96.png';
 import { getTiling } from '@/lib/tilings';
+import { readPermalink, writePermalink } from '@/lib/permalink';
+import { toast } from '@/hooks/use-toast';
 
-const INITIAL_STATE: TilingState = {
-  currentTiling: 'hexagonal',
-  zoomLevel: 1.0,
-  panX: 0,
-  panY: 0,
-  colorScheme: 'default',
-  showGridLines: true, // Show grid lines by default to visualize mathematical structure
-  animationSpeed: 'normal',
-  tileSize: 40, // Larger tiles = fewer tiles = faster rendering
-  rotation: 0,
-  isLoading: false,
-  tileSpacing: 0,
-  patternParams: {
-    truncationLevel: 1.0,
-    triangleType: 'equilateral',
-    hexOrientation: 'pointy',
-    penroseType: 'P3',
-    iterations: 4,
-    snubChirality: 'right'
+function warnInvalidLink(invalid: string[]) {
+  if (invalid.length) {
+    toast({
+      variant: 'destructive',
+      title: 'Some link settings were invalid',
+      description: `Defaults were used for: ${invalid.join(', ')}.`,
+    });
   }
-};
+}
 
 export default function Home() {
-  const [tilingState, setTilingState] = useState<TilingState>(INITIAL_STATE);
+  const [initialLink] = useState(() => readPermalink(window.location.search));
+  const [tilingState, setTilingState] = useState<TilingState>(initialLink.state);
   const [canvasState, setCanvasState] = useState<CanvasState>({
     width: 0,
     height: 0,
@@ -45,6 +36,36 @@ export default function Home() {
   });
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  useEffect(() => {
+    warnInvalidLink(initialLink.invalid);
+    const handlePopState = () => {
+      const link = readPermalink(window.location.search);
+      warnInvalidLink(link.invalid);
+      setTilingState(link.state);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [initialLink]);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      const url = writePermalink(new URL(window.location.href), tilingState);
+      window.history.replaceState(window.history.state, '', url);
+    }, 250);
+    return () => window.clearTimeout(timeout);
+  }, [tilingState]);
+
+  const handleCopyLink = async () => {
+    const url = writePermalink(new URL(window.location.href), tilingState);
+    window.history.replaceState(window.history.state, '', url);
+    try {
+      await navigator.clipboard.writeText(url.href);
+      toast({ title: 'Link copied', description: 'Share it to restore these settings.' });
+    } catch {
+      toast({ variant: 'destructive', title: 'Could not copy link', description: 'Copy the address from your browser instead.' });
+    }
+  };
 
   const updateTilingState = (updates: Partial<TilingState>) => {
     setTilingState(prev => ({ ...prev, ...updates }));
@@ -275,6 +296,7 @@ export default function Home() {
               onExportImage={handleExportImage}
               onResetView={handleResetView}
               onRegenerate={handleRegenerate}
+              onCopyLink={handleCopyLink}
             />
           </div>
         </aside>

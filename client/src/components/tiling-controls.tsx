@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Checkbox } from '@/components/ui/checkbox';
 import { ExportDialog } from '@/components/export-dialog';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
-import { RefreshCw, Download, RotateCcw, Minus, Plus } from 'lucide-react';
+import { RefreshCw, Download, RotateCcw, Minus, Plus, Link } from 'lucide-react';
 
 interface ExportOptions {
   format: 'png' | 'jpg' | 'svg';
@@ -21,6 +21,7 @@ interface TilingControlsProps {
   onExportImage: (options: ExportOptions) => void;
   onResetView: () => void;
   onRegenerate: () => void;
+  onCopyLink: () => void;
 }
 
 export function TilingControls({
@@ -28,7 +29,8 @@ export function TilingControls({
   onStateChange,
   onExportImage,
   onResetView,
-  onRegenerate
+  onRegenerate,
+  onCopyLink
 }: TilingControlsProps) {
   const handleZoomChange = (value: number[]) => {
     onStateChange({ zoomLevel: value[0] });
@@ -252,6 +254,11 @@ export function TilingControls({
                   Export Image
                 </Button>
               </ExportDialog>
+
+              <Button onClick={onCopyLink} variant="outline" className="w-full">
+                <Link className="h-4 w-4 mr-2" />
+                Copy Link
+              </Button>
 
               <Button
                 onClick={onResetView}

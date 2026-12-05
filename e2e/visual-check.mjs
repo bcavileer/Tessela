@@ -18,7 +18,7 @@ const OUT = path.join(__dirname, 'screenshots');
 fs.mkdirSync(OUT, { recursive: true });
 
 const PORT = process.env.PORT || 5000;
-const URL = `http://localhost:${PORT}/`;
+const BASE_URL = `http://localhost:${PORT}/`;
 
 const PATTERNS = [
   'Square Tiling',
@@ -88,16 +88,59 @@ async function main() {
   });
 
   try {
-    if (!(await waitForServer(URL))) {
+    if (!(await waitForServer(BASE_URL))) {
       throw new Error('dev server did not start');
     }
 
     const browser = await chromium.launch();
-    const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+    const page = await browser.newPage({
+      viewport: { width: 1400, height: 900 },
+      permissions: ['clipboard-read', 'clipboard-write'],
+    });
     const pageErrors = [];
     page.on('pageerror', (e) => pageErrors.push(e.message));
-    await page.goto(URL, { waitUntil: 'networkidle' });
+    await page.goto(BASE_URL, { waitUntil: 'networkidle' });
     await page.waitForTimeout(1500);
+
+    console.log('Shareable links:');
+    await selectPattern(page, 'Square Tiling');
+    await page.waitForFunction(() => new URLSearchParams(location.search).get('tiling') === 'square');
+    check(true, 'changing a control updates the address bar');
+    await page.goto(`${BASE_URL}?tiling=hexagonal&hexOrientation=flat&zoom=1.5&panX=42&panY=-17&colorScheme=sunset&other=keep`, { waitUntil: 'networkidle' });
+    await page.waitForTimeout(1200);
+    const originalCanvas = await page.locator('canvas').evaluate((canvas) => canvas.toDataURL());
+    await page.getByRole('button', { name: 'Copy Link' }).click();
+    await page.screenshot({ path: path.join(OUT, 'share-link.png') });
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    check(new URL(copied).searchParams.get('other') === 'keep', 'copy preserves unrelated parameters');
+    await page.goto(copied, { waitUntil: 'networkidle' });
+    await page.waitForTimeout(1200);
+    const restoredCanvas = await page.locator('canvas').evaluate((canvas) => canvas.toDataURL());
+    check(originalCanvas === restoredCanvas, 'copied link restores the same canvas at the same viewport size');
+    await page.evaluate(() => {
+      history.pushState(null, '', '?tiling=square');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await page.getByRole('heading', { name: 'Square Tiling' }).waitFor();
+    await page.goBack();
+    await page.getByRole('heading', { name: 'Hexagonal Tiling' }).waitFor();
+    check(true, 'same-document browser back restores previous link');
+    await page.goto(`${BASE_URL}?tiling=square&zoom=bad`, { waitUntil: 'networkidle' });
+    check(await page.getByText('Some link settings were invalid', { exact: true }).isVisible(), 'invalid values produce a warning');
+    check(await page.getByRole('heading', { name: 'Square Tiling' }).isVisible(), 'valid settings still apply');
+    await page.goBack({ waitUntil: 'networkidle' });
+    await page.waitForTimeout(1200);
+    check(await page.getByRole('heading', { name: 'Hexagonal Tiling' }).isVisible(), 'browser back restores previous link');
+    await page.waitForFunction(async () =>
+      navigator.serviceWorker.controller && await caches.match(location.href, { ignoreSearch: true })
+    );
+    await page.context().setOffline(true);
+    try {
+      await page.goto(`${BASE_URL}?tiling=triangular&offline=uncached`, { waitUntil: 'load' });
+      check(await page.getByRole('heading', { name: 'Triangular Tiling' }).isVisible(), 'a new link opens offline after the app is cached');
+    } finally {
+      await page.context().setOffline(false);
+    }
 
     console.log('Rendering all patterns:');
     for (const name of PATTERNS) {

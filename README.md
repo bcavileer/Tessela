@@ -1,14 +1,16 @@
 # Tessella
 
 An interactive visualizer for mathematical tilings and tessellations — from the
-classic square grid to exact, aperiodic Penrose tilings.
+classic square grid to Penrose-inspired patterns.
 
 ![Tessella showing a Penrose P3 tiling](.github/images/screenshot.webp)
 
 ## Tilings
 
-All nine patterns are **mathematically exact** (edge-to-edge, gap-free,
-overlap-free) and verified by automated geometry tests.
+The geometry tests check sampled coverage, edge matching and substitution
+properties. They do not prove that every generated pattern is gap-free or
+enforces all aperiodic matching rules; in particular, P1 matching rules remain
+unverified.
 
 | Category | Patterns |
 |---|---|
@@ -33,7 +35,24 @@ Highlights:
   triangle shape, snub chirality, truncation level)
 - Ten color schemes + a universal tile-spacing ("grout") control
 - PNG / JPG export at preset or custom resolutions
+- Shareable links that preserve the view and pattern controls
 - Installable PWA
+
+### Sharing a view
+
+The address bar updates as you change the tiling. Use **Copy Link** in Actions
+or copy the address directly. Links include the selected tiling, view (including
+pan), appearance and pattern settings; the visible area can differ with the
+recipient's window size. Browser back and forward restore link settings.
+Unrecognized query parameters are preserved. Invalid supported values are
+reported and replaced with defaults.
+
+Parameters are `tiling`, `zoom` (0.1–5), `panX` and `panY` (world coordinates,
+−1,000,000,000–1,000,000,000), `colorScheme`, `showGridLines` (`true` or
+`false`), `animationSpeed`, `tileSize` (10–100), `rotation` (0–360),
+`tileSpacing` (0–0.4), `truncationLevel` (0–1), `triangleType`,
+`hexOrientation`, `penroseType`, `iterations` (integer 1–7), and
+`snubChirality`. Select values correspond to the available controls.
 
 ## Development
 
