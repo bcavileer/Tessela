@@ -34,6 +34,8 @@ Highlights:
 - Pattern-specific controls (Penrose variant & detail, hexagon orientation,
   triangle shape, snub chirality, truncation level)
 - Ten color schemes + a universal tile-spacing ("grout") control
+- Randomize the current tiling's pattern settings and colors
+- Canvas fullscreen with an exit button and Escape support
 - PNG / JPG export at preset or custom resolutions
 - Shareable links that preserve the view and pattern controls
 - Installable PWA
@@ -60,6 +62,7 @@ Parameters are `tiling`, `zoom` (0.1–5), `panX` and `panY` (world coordinates,
 npm install
 npm run dev        # dev server on :5000
 npm test           # Vitest geometry suites (coverage, edge-matching, substitution rules)
+npx playwright install --with-deps chromium # install the browser and OS dependencies
 npm run test:e2e   # Playwright visual smoke tests (all patterns + interactions)
 npm run check      # TypeScript
 npm run build      # production build
@@ -83,7 +86,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full design notes.
 
 ## Deployment
 
-Pushes to `main` run CI (typecheck + geometry tests) and deploy to GitHub
+Pushes to `main` run CI (typecheck, unit tests and Playwright) and deploy to GitHub
 Pages automatically via [.github/workflows/ci.yml](.github/workflows/ci.yml).
 The site is fully static — no server required.
 

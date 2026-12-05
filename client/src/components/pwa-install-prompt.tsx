@@ -104,6 +104,7 @@ export function PWAInstallPrompt() {
             size="sm"
             onClick={handleDismiss}
             className="close-btn p-1 ml-2"
+            aria-label="Dismiss install prompt"
           >
             <X className="h-3 w-3" />
           </Button>

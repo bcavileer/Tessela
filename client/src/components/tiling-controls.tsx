@@ -1,4 +1,4 @@
-import { TilingState, ColorScheme, AnimationSpeed } from '@/types/tiling';
+import { TilingState, ColorScheme } from '@/types/tiling';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
@@ -6,13 +6,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Checkbox } from '@/components/ui/checkbox';
 import { ExportDialog } from '@/components/export-dialog';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
-import { RefreshCw, Download, RotateCcw, Minus, Plus, Link } from 'lucide-react';
+import { Shuffle, Download, RotateCcw, Minus, Plus, Link } from 'lucide-react';
 
 interface ExportOptions {
   format: 'png' | 'jpg' | 'svg';
   quality?: number;
   width: number;
   height: number;
+  useCurrentCanvas: boolean;
 }
 
 interface TilingControlsProps {
@@ -20,7 +21,7 @@ interface TilingControlsProps {
   onStateChange: (updates: Partial<TilingState>) => void;
   onExportImage: (options: ExportOptions) => void;
   onResetView: () => void;
-  onRegenerate: () => void;
+  onRandomize: () => void;
   onCopyLink: () => void;
 }
 
@@ -29,7 +30,7 @@ export function TilingControls({
   onStateChange,
   onExportImage,
   onResetView,
-  onRegenerate,
+  onRandomize,
   onCopyLink
 }: TilingControlsProps) {
   const handleZoomChange = (value: number[]) => {
@@ -42,16 +43,12 @@ export function TilingControls({
   };
 
   const handleZoomIn = () => {
-    const newZoom = Math.min(3, tilingState.zoomLevel + 0.1);
+    const newZoom = Math.min(5, tilingState.zoomLevel + 0.1);
     onStateChange({ zoomLevel: newZoom });
   };
 
   const handleColorSchemeChange = (scheme: ColorScheme) => {
     onStateChange({ colorScheme: scheme });
-  };
-
-  const handleAnimationSpeedChange = (speed: AnimationSpeed) => {
-    onStateChange({ animationSpeed: speed });
   };
 
   const handleGridLinesChange = (checked: boolean) => {
@@ -85,6 +82,7 @@ export function TilingControls({
                     size="sm"
                     onClick={handleZoomOut}
                     className="p-2 h-8 w-8"
+                    aria-label="Zoom out"
                   >
                     <Minus className="h-3 w-3" />
                   </Button>
@@ -93,9 +91,10 @@ export function TilingControls({
                       value={[tilingState.zoomLevel]}
                       onValueChange={handleZoomChange}
                       min={0.1}
-                      max={3}
+                      max={5}
                       step={0.1}
                       className="w-full"
+                      aria-label="Zoom Level"
                     />
                   </div>
                   <Button
@@ -103,6 +102,7 @@ export function TilingControls({
                     size="sm"
                     onClick={handleZoomIn}
                     className="p-2 h-8 w-8"
+                    aria-label="Zoom in"
                   >
                     <Plus className="h-3 w-3" />
                   </Button>
@@ -122,6 +122,7 @@ export function TilingControls({
                   max={100}
                   step={5}
                   className="w-full"
+                  aria-label="Tile Size"
                 />
                 <div className="text-xs text-gray-500 mt-1">
                   Size: {tilingState.tileSize}px
@@ -138,6 +139,7 @@ export function TilingControls({
                   max={360}
                   step={15}
                   className="w-full"
+                  aria-label="Rotation"
                 />
                 <div className="text-xs text-gray-500 mt-1">
                   Angle: {tilingState.rotation}°
@@ -158,7 +160,7 @@ export function TilingControls({
               <div>
                 <Label className="block text-sm font-medium text-gray-900 mb-2">Color Scheme</Label>
                 <Select value={tilingState.colorScheme} onValueChange={handleColorSchemeChange}>
-                  <SelectTrigger className="w-full">
+                  <SelectTrigger className="w-full" aria-label="Color Scheme">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -193,22 +195,6 @@ export function TilingControls({
                 </div>
               </div>
 
-              {/* Animation Speed */}
-              <div>
-                <Label className="block text-sm font-medium text-gray-900 mb-2">Animation Speed</Label>
-                <Select value={tilingState.animationSpeed} onValueChange={handleAnimationSpeedChange}>
-                  <SelectTrigger className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="slow">Slow</SelectItem>
-                    <SelectItem value="normal">Normal</SelectItem>
-                    <SelectItem value="fast">Fast</SelectItem>
-                    <SelectItem value="instant">Instant</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
               {/* Tile Spacing (grout) */}
               <div>
                 <Label className="block text-sm font-medium text-gray-900 mb-2">
@@ -221,6 +207,7 @@ export function TilingControls({
                   max={0.4}
                   step={0.02}
                   className="w-full"
+                  aria-label="Tile Spacing"
                 />
                 <div className="text-xs text-gray-500 mt-1">
                   {Math.round(tilingState.tileSpacing * 100)}% grout between tiles
@@ -238,11 +225,11 @@ export function TilingControls({
           <AccordionContent className="px-3 pb-3">
             <div className="space-y-2">
               <Button
-                onClick={onRegenerate}
+                onClick={onRandomize}
                 className="w-full bg-primary-material hover:bg-primary-dark text-white"
               >
-                <RefreshCw className="h-4 w-4 mr-2" />
-                Regenerate
+                <Shuffle className="h-4 w-4 mr-2" />
+                Randomize
               </Button>
               
               <ExportDialog onExport={onExportImage}>

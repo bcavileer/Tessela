@@ -3,16 +3,19 @@ import { useCanvas } from '@/hooks/use-canvas';
 import { TilingRenderer } from '@/lib/tiling-algorithms';
 import { TilingState, CanvasState } from '@/types/tiling';
 import { Button } from '@/components/ui/button';
-import { ZoomIn, ZoomOut, Maximize, MousePointer } from 'lucide-react';
+import { ZoomIn, ZoomOut, Maximize, Minimize } from 'lucide-react';
 
 interface TilingCanvasProps {
   tilingState: TilingState;
   onStateChange: (updates: Partial<TilingState>) => void;
   onCanvasStateChange?: (canvasState: CanvasState, mousePos: { x: number; y: number }) => void;
+  isFullscreen: boolean;
+  fullscreenError: string | null;
+  onToggleFullscreen: () => void;
 }
 
-export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }: TilingCanvasProps) {
-  const { canvasRef, containerRef, getCanvasState } = useCanvas();
+export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange, isFullscreen, fullscreenError, onToggleFullscreen }: TilingCanvasProps) {
+  const { canvasRef, containerRef, size } = useCanvas();
   const [canvasState, setCanvasState] = useState<CanvasState>({
     width: 0,
     height: 0,
@@ -26,6 +29,7 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
   const [lastMousePos, setLastMousePos] = useState({ x: 0, y: 0 });
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [lastTouchDistance, setLastTouchDistance] = useState<number | null>(null);
+  const exitFullscreenRef = useRef<HTMLButtonElement>(null);
   const animationFrameRef = useRef<number>();
   const pendingRenderRef = useRef<boolean>(false);
   const renderTimeoutRef = useRef<NodeJS.Timeout>();
@@ -43,6 +47,10 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
   const blitCount = useRef<number>(0);
   const isIdleTimeoutRef = useRef<NodeJS.Timeout>();
 
+  useEffect(() => {
+    if (isFullscreen) exitFullscreenRef.current?.focus();
+  }, [isFullscreen]);
+
   // Initialize off-screen canvas for double buffering
   const BUFFER_PAD_RATIO = 0.75; // rendered margin on each side of the viewport
 
@@ -56,11 +64,12 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
     
     const offscreen = offscreenCanvasRef.current;
     // Offscreen canvas is larger than the viewport for pan range.
-    offscreen.width = Math.ceil(canvas.width * (1 + 2 * BUFFER_PAD_RATIO));
-    offscreen.height = Math.ceil(canvas.height * (1 + 2 * BUFFER_PAD_RATIO));
-    
-    return offscreen.getContext('2d');
-  }, [canvasRef]);
+    offscreen.width = Math.ceil(size.width * (1 + 2 * BUFFER_PAD_RATIO) * size.ratio);
+    offscreen.height = Math.ceil(size.height * (1 + 2 * BUFFER_PAD_RATIO) * size.ratio);
+    const ctx = offscreen.getContext('2d');
+    ctx?.setTransform(size.ratio, 0, 0, size.ratio, 0, 0);
+    return ctx;
+  }, [canvasRef, size]);
 
   // Check if we need to re-render the offscreen buffer (non-pan changes)
   const needsBufferUpdate = useCallback(() => {
@@ -91,12 +100,12 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
     setIsRenderingActive(true);
     
     const offscreen = offscreenCanvasRef.current;
-    const padX = (offscreen.width - canvas.width) / 2;
-    const padY = (offscreen.height - canvas.height) / 2;
+    const padX = (offscreen.width / size.ratio - size.width) / 2;
+    const padY = (offscreen.height / size.ratio - size.height) / 2;
     const renderer = new TilingRenderer(
       offscreenCtx,
-      canvas.width,
-      canvas.height,
+      size.width,
+      size.height,
       padX,
       padY
     );
@@ -140,7 +149,7 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
     };
     
     setIsRenderingActive(false);
-  }, [tilingState, canvasRef, initOffscreenCanvas]);
+  }, [tilingState, canvasRef, initOffscreenCanvas, size]);
 
   // Fast blit from buffer to visible canvas (optimized for performance).
   // Converts the world-space pan delta to screen pixels (zoom + rotation).
@@ -150,7 +159,7 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
     const ctx = canvas?.getContext('2d');
     const offscreen = offscreenCanvasRef.current;
     
-    if (!ctx || !canvas || !offscreen) return true;
+    if (!ctx || !canvas || !offscreen || !offscreen.width || !offscreen.height) return true;
 
     // World pan delta since the buffer was rendered → screen pixels.
     const dwx = tilingState.panX - lastPanState.current.panX;
@@ -160,8 +169,8 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
     const dx = (dwx * Math.cos(theta) - dwy * Math.sin(theta)) * z;
     const dy = (dwx * Math.sin(theta) + dwy * Math.cos(theta)) * z;
     
-    const padX = (offscreen.width - canvas.width) / 2;
-    const padY = (offscreen.height - canvas.height) / 2;
+    const padX = (offscreen.width / size.ratio - size.width) / 2;
+    const padY = (offscreen.height / size.ratio - size.height) / 2;
     const sourceX = padX - dx;
     const sourceY = padY - dy;
 
@@ -173,18 +182,19 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
       return false;
     }
     
+    ctx.setTransform(size.ratio, 0, 0, size.ratio, 0, 0);
     ctx.fillStyle = '#f9fafb';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, size.width, size.height);
     
     ctx.drawImage(
       offscreen,
-      Math.round(sourceX), Math.round(sourceY), canvas.width, canvas.height,
-      0, 0, canvas.width, canvas.height
+      Math.round(sourceX * size.ratio), Math.round(sourceY * size.ratio), canvas.width, canvas.height,
+      0, 0, size.width, size.height
     );
     
     blitCount.current++;
     return true;
-  }, [tilingState.panX, tilingState.panY, tilingState.rotation, tilingState.zoomLevel, canvasRef]);
+  }, [tilingState.panX, tilingState.panY, tilingState.rotation, tilingState.zoomLevel, canvasRef, size]);
 
   // Set canvas to idle state after a delay
   const setIdleState = useCallback(() => {
@@ -202,6 +212,7 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
 
   // Main render function that decides whether to re-render buffer or just blit
   const renderTiling = useCallback(() => {
+    if (!size.width || !size.height) return;
     // Throttle to 60 FPS maximum for optimal smoothness
     const now = performance.now();
     if (now - lastBlitTime.current < 16) { // ~60 FPS
@@ -230,12 +241,14 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
       // Set idle state after rendering is complete
       setIdleState();
     });
-  }, [needsBufferUpdate, renderToBuffer, blitToScreen, setIdleState]);
+  }, [needsBufferUpdate, renderToBuffer, blitToScreen, setIdleState, size]);
 
   // Simple render call
   const triggerRender = useCallback(() => {
     renderTiling();
   }, [renderTiling]);
+  const triggerRenderRef = useRef(triggerRender);
+  triggerRenderRef.current = triggerRender;
 
   // Remove the separate animation loop since we're tracking FPS in renderTiling
   useEffect(() => {
@@ -249,6 +262,16 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
   useEffect(() => {
     triggerRender();
   }, [tilingState, triggerRender]);
+
+  useEffect(() => {
+    if (!size.width || !size.height) return;
+    offscreenCanvasRef.current = null;
+    const frame = requestAnimationFrame(() => {
+      lastBlitTime.current = 0;
+      triggerRenderRef.current();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [size]);
 
   // Notify parent of canvas state changes
   useEffect(() => {
@@ -399,21 +422,11 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
     });
   };
 
-  const handleFullscreen = () => {
-    if (containerRef.current) {
-      if (!document.fullscreenElement) {
-        containerRef.current.requestFullscreen();
-      } else {
-        document.exitFullscreen();
-      }
-    }
-  };
-
   return (
-    <div ref={containerRef} className="tiling-canvas-component flex-1 relative bg-white h-full">
+    <div ref={containerRef} className="tiling-canvas-component flex-1 relative bg-white min-w-0 min-h-0">
       <canvas
         ref={canvasRef}
-        className="tiling-canvas w-full h-full cursor-move"
+        className="tiling-canvas absolute inset-0 w-full h-full cursor-move"
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
@@ -432,6 +445,7 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
           className="bg-white shadow-md"
           onClick={handleZoomIn}
           title="Zoom In"
+          aria-label="Zoom In"
         >
           <ZoomIn className="h-4 w-4" />
         </Button>
@@ -441,6 +455,7 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
           className="bg-white shadow-md"
           onClick={handleZoomOut}
           title="Zoom Out"
+          aria-label="Zoom Out"
         >
           <ZoomOut className="h-4 w-4" />
         </Button>
@@ -450,22 +465,31 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange }
           className="bg-white shadow-md"
           onClick={handleFitToScreen}
           title="Fit to Screen"
+          aria-label="Fit to Screen"
         >
           <Maximize className="h-4 w-4" />
         </Button>
+        {isFullscreen && (
+          <Button
+            ref={exitFullscreenRef}
+            variant="outline"
+            size="sm"
+            className="bg-white shadow-md"
+            onClick={onToggleFullscreen}
+            title="Exit Fullscreen"
+            aria-label="Exit Fullscreen"
+          >
+            <Minimize className="h-4 w-4 mr-2" />
+            Exit Fullscreen
+          </Button>
+        )}
+        {isFullscreen && fullscreenError && (
+          <div role="alert" className="bg-white text-red-700 shadow-md rounded-md p-2 text-sm">
+            Unable to change fullscreen: {fullscreenError}
+          </div>
+        )}
       </div>
 
-
-
-      {/* Loading Indicator */}
-      {tilingState.isLoading && (
-        <div className="loading-overlay absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
-          <div className="loading-content bg-white rounded-lg shadow-lg p-4 flex items-center space-x-3">
-            <div className="loading-spinner animate-spin w-6 h-6 border-2 border-primary border-t-transparent rounded-full"></div>
-            <span className="loading-text text-gray-700">Generating tiling...</span>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

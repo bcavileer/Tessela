@@ -26,7 +26,6 @@ export interface TilingState {
   animationSpeed: AnimationSpeed;
   tileSize: number;
   rotation: number;
-  isLoading: boolean;
   /** Universal "grout" spacing: fraction (0–0.4) each tile shrinks toward its centroid. */
   tileSpacing: number;
   // Pattern-specific parameters

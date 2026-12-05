@@ -12,6 +12,7 @@ interface ExportOptions {
   quality?: number;
   width: number;
   height: number;
+  useCurrentCanvas: boolean;
 }
 
 interface ExportDialogProps {
@@ -58,7 +59,8 @@ export function ExportDialog({ onExport, children }: ExportDialogProps) {
       format,
       quality: quality[0],
       width,
-      height
+      height,
+      useCurrentCanvas: sizePreset === 'current'
     });
     setIsOpen(false);
   };
@@ -102,7 +104,7 @@ export function ExportDialog({ onExport, children }: ExportDialogProps) {
           <div className="export-format-section space-y-3">
             <Label className="export-format-label text-sm font-medium">Export Format</Label>
             <Select value={format} onValueChange={(value: 'png' | 'jpg' | 'svg') => setFormat(value)}>
-              <SelectTrigger className="export-format-trigger">
+              <SelectTrigger className="export-format-trigger" aria-label="Export Format">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="export-format-options">
@@ -144,7 +146,7 @@ export function ExportDialog({ onExport, children }: ExportDialogProps) {
           <div className="export-size-section space-y-3">
             <Label className="export-size-label text-sm font-medium">Export Size</Label>
             <Select value={sizePreset} onValueChange={setSizePreset}>
-              <SelectTrigger className="export-size-trigger">
+              <SelectTrigger className="export-size-trigger" aria-label="Export Size">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="export-size-options">
@@ -170,6 +172,7 @@ export function ExportDialog({ onExport, children }: ExportDialogProps) {
                 <div className="flex-1">
                   <Label className="text-xs text-gray-600">Width</Label>
                   <Input
+                    aria-label="Width"
                     type="number"
                     value={customWidth}
                     onChange={(e) => setCustomWidth(parseInt(e.target.value) || 1920)}
@@ -181,6 +184,7 @@ export function ExportDialog({ onExport, children }: ExportDialogProps) {
                 <div className="flex-1">
                   <Label className="text-xs text-gray-600">Height</Label>
                   <Input
+                    aria-label="Height"
                     type="number"
                     value={customHeight}
                     onChange={(e) => setCustomHeight(parseInt(e.target.value) || 1080)}
@@ -209,6 +213,7 @@ export function ExportDialog({ onExport, children }: ExportDialogProps) {
                 min={0.1}
                 step={0.1}
                 className="export-quality-slider"
+                aria-label="Quality"
               />
               <p className="export-quality-description text-xs text-gray-600">
                 Higher quality means larger file size

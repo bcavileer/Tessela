@@ -32,7 +32,7 @@ export function PatternControls({ tilingState, onStateChange }: PatternControlsP
             value={value}
             onValueChange={(v) => updatePatternParams({ [control.key]: v })}
           >
-            <SelectTrigger className="w-full">
+            <SelectTrigger className="w-full" aria-label={control.label}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -59,6 +59,7 @@ export function PatternControls({ tilingState, onStateChange }: PatternControlsP
           max={control.max}
           step={control.step}
           className="w-full"
+          aria-label={control.label}
         />
         <div className="text-xs text-gray-500 mt-1">{control.format(value)}</div>
       </div>

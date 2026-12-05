@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { TilingCanvas } from '@/components/tiling-canvas';
 import { TilingSidebar } from '@/components/tiling-sidebar';
 import { TilingControls } from '@/components/tiling-controls';
@@ -6,12 +6,13 @@ import { PatternControls } from '@/components/pattern-controls';
 import { PWAInstallPrompt } from '@/components/pwa-install-prompt';
 import { TilingState, TilingType, CanvasState } from '@/types/tiling';
 import { Button } from '@/components/ui/button';
-import { Grid3X3, HelpCircle, Settings, MousePointer, Maximize, Menu, X } from 'lucide-react';
+import { MousePointer, Maximize, Menu, X } from 'lucide-react';
 import tessellationBg from '@assets/tessela_header.webp';
 import tessellaLogo from '@assets/android-icon-96x96.png';
 import { getTiling } from '@/lib/tilings';
 import { readPermalink, writePermalink } from '@/lib/permalink';
 import { toast } from '@/hooks/use-toast';
+import { randomizeTiling } from '@/lib/randomize';
 
 function warnInvalidLink(invalid: string[]) {
   if (invalid.length) {
@@ -36,6 +37,16 @@ export default function Home() {
   });
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [fullscreenError, setFullscreenError] = useState<string | null>(null);
+  const canvasWrapperRef = useRef<HTMLDivElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const fullscreenButtonRef = useRef<HTMLButtonElement>(null);
+  const wasFullscreenRef = useRef(false);
+
+  useEffect(() => {
+    if (sidebarRef.current) sidebarRef.current.inert = sidebarCollapsed;
+  }, [sidebarCollapsed]);
 
   useEffect(() => {
     warnInvalidLink(initialLink.invalid);
@@ -80,19 +91,52 @@ export default function Home() {
     setMousePos(newMousePos);
   };
 
-  const handleFullscreen = () => {
-    const canvas = document.querySelector('canvas');
-    if (!canvas) return;
-    
-    if (!document.fullscreenElement) {
-      canvas.parentElement?.requestFullscreen?.();
-    } else {
-      document.exitFullscreen?.();
+  const handleFullscreen = useCallback(async () => {
+    setFullscreenError(null);
+    try {
+      const wrapper = canvasWrapperRef.current;
+      if (!wrapper || !wrapper.requestFullscreen || !document.exitFullscreen) {
+        throw new Error('Fullscreen is unavailable in this browser.');
+      }
+      if (document.fullscreenElement === wrapper) {
+        await document.exitFullscreen();
+      } else if (document.fullscreenElement) {
+        throw new Error('Another element is already fullscreen.');
+      } else {
+        await wrapper.requestFullscreen();
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Fullscreen request failed.';
+      if (document.fullscreenElement === canvasWrapperRef.current) {
+        setFullscreenError(message);
+      } else {
+        toast({ variant: 'destructive', title: 'Unable to change fullscreen', description: message });
+      }
     }
-  };
+  }, []);
 
-  const handleExportImage = async (options: { format: 'png' | 'jpg' | 'svg'; quality?: number; width: number; height: number }) => {
-    const { format, quality = 0.9, width, height } = options;
+  useEffect(() => {
+    const handleChange = () => {
+      const active = document.fullscreenElement === canvasWrapperRef.current;
+      if (wasFullscreenRef.current && !active) fullscreenButtonRef.current?.focus();
+      wasFullscreenRef.current = active;
+      setIsFullscreen(active);
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && document.fullscreenElement === canvasWrapperRef.current) {
+        void handleFullscreen();
+      }
+    };
+    document.addEventListener('fullscreenchange', handleChange);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleChange);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [handleFullscreen]);
+
+  const handleExportImage = async (options: { format: 'png' | 'jpg' | 'svg'; quality?: number; width: number; height: number; useCurrentCanvas: boolean }) => {
+    const { format, quality = 0.9, width, height, useCurrentCanvas } = options;
     const currentCanvas = document.querySelector('canvas');
     if (!currentCanvas) return;
 
@@ -102,7 +146,7 @@ export default function Home() {
 
     if (format === 'svg') {
       // For SVG export, create vector version
-      await exportAsSVG(filename, width, height);
+      await exportAsSVG(filename, width, height, useCurrentCanvas);
     } else {
       // Create a new canvas at the specified dimensions
       const exportCanvas = document.createElement('canvas');
@@ -112,7 +156,11 @@ export default function Home() {
       if (!exportCtx) return;
 
       // Render the tiling at the export dimensions and wait for completion
-      await renderTilingForExport(exportCtx, width, height);
+      if (useCurrentCanvas) {
+        exportCtx.drawImage(currentCanvas, 0, 0);
+      } else {
+        await renderTilingForExport(exportCtx, width, height);
+      }
 
       // Download the image
       const mimeType = format === 'png' ? 'image/png' : 'image/jpeg';
@@ -143,7 +191,7 @@ export default function Home() {
     );
   };
 
-  const exportAsSVG = async (filename: string, width: number, height: number) => {
+  const exportAsSVG = async (filename: string, width: number, height: number, useCurrentCanvas: boolean) => {
     // Create SVG representation of the current tiling
     const svgNamespace = 'http://www.w3.org/2000/svg';
     const canvas = document.querySelector('canvas');
@@ -168,7 +216,11 @@ export default function Home() {
     tempCanvas.height = height;
     const tempCtx = tempCanvas.getContext('2d');
     if (tempCtx) {
-      await renderTilingForExport(tempCtx, width, height);
+      if (useCurrentCanvas) {
+        tempCtx.drawImage(canvas, 0, 0);
+      } else {
+        await renderTilingForExport(tempCtx, width, height);
+      }
       
       // Embed the rendered canvas as an image in the SVG
       const image = document.createElementNS(svgNamespace, 'image');
@@ -197,12 +249,8 @@ export default function Home() {
     });
   };
 
-  const handleRegenerate = () => {
-    // Force re-render by updating a dummy state
-    updateTilingState({ isLoading: true });
-    setTimeout(() => {
-      updateTilingState({ isLoading: false });
-    }, 100);
+  const handleRandomize = () => {
+    updateTilingState(randomizeTiling(tilingState));
   };
 
   const toggleSidebar = () => {
@@ -233,6 +281,8 @@ export default function Home() {
                 onClick={toggleSidebar}
                 className="sidebar-toggle-btn text-gray-500 hover:text-primary-material p-2"
                 title={sidebarCollapsed ? "Show Sidebar" : "Hide Sidebar"}
+                aria-label={sidebarCollapsed ? "Show Sidebar" : "Hide Sidebar"}
+                aria-expanded={!sidebarCollapsed}
               >
                 {sidebarCollapsed ? <Menu className="h-5 w-5" /> : <X className="h-5 w-5" />}
               </Button>
@@ -245,22 +295,6 @@ export default function Home() {
               </div>
               <h1 className="text-xl font-medium text-gray-900">Tessella</h1>
             </div>
-            <div className="tessella-header-actions flex items-center space-x-4">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-gray-500 hover:text-primary-material"
-              >
-                <HelpCircle className="h-5 w-5" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-gray-500 hover:text-primary-material"
-              >
-                <Settings className="h-5 w-5" />
-              </Button>
-            </div>
           </div>
         </div>
       </header>
@@ -268,6 +302,8 @@ export default function Home() {
       <div className="tessella-layout flex flex-1">
         {/* Sidebar */}
         <aside 
+          ref={sidebarRef}
+          aria-hidden={sidebarCollapsed}
           className={`tessella-sidebar bg-white shadow-sm border-r border-gray-200 flex flex-col overflow-y-auto flex-shrink-0 transition-all duration-300 ease-in-out ${
             sidebarCollapsed 
               ? '-ml-64 sm:-ml-72 lg:-ml-80 w-64 sm:w-72 lg:w-80' 
@@ -295,14 +331,14 @@ export default function Home() {
               onStateChange={updateTilingState}
               onExportImage={handleExportImage}
               onResetView={handleResetView}
-              onRegenerate={handleRegenerate}
+              onRandomize={handleRandomize}
               onCopyLink={handleCopyLink}
             />
           </div>
         </aside>
 
         {/* Main Content */}
-        <main className="tessella-main flex-1 flex flex-col" style={{ height: 'calc(100vh - 4rem)' }}>
+        <main className="tessella-main flex-1 flex flex-col min-w-0" style={{ height: 'calc(100vh - 4rem)' }}>
           {/* Toolbar */}
           <div className="tessella-toolbar bg-white border-b border-gray-200 p-4 flex items-center justify-between">
             <div className="tessella-tiling-info flex items-center space-x-4">
@@ -315,13 +351,6 @@ export default function Home() {
             </div>
             
             <div className="flex items-center space-x-3">
-              {tilingState.isLoading && (
-                <div className="flex items-center space-x-2">
-                  <div className="animate-spin w-4 h-4 border-2 border-primary-material border-t-transparent rounded-full"></div>
-                  <span className="text-sm text-gray-600">Generating...</span>
-                </div>
-              )}
-              
               <div className="text-sm text-gray-500">
                 <span className="font-mono">Scale: {Math.round(tilingState.zoomLevel * 100)}%</span>
               </div>
@@ -334,11 +363,14 @@ export default function Home() {
           </div>
 
           {/* Canvas */}
-          <div className="tessella-canvas-wrapper flex-1 flex flex-col">
+          <div ref={canvasWrapperRef} className="tessella-canvas-wrapper flex-1 flex flex-col min-w-0 min-h-0">
             <TilingCanvas
               tilingState={tilingState}
               onStateChange={updateTilingState}
               onCanvasStateChange={handleCanvasStateChange}
+              isFullscreen={isFullscreen}
+              fullscreenError={fullscreenError}
+              onToggleFullscreen={handleFullscreen}
             />
           </div>
         </main>
@@ -379,11 +411,13 @@ export default function Home() {
                 </span>
               </span>
               <Button
+                ref={fullscreenButtonRef}
                 variant="ghost"
                 size="sm"
                 onClick={handleFullscreen}
                 className="fullscreen-btn text-primary hover:text-primary-dark flex-shrink-0"
                 title="Toggle Fullscreen"
+                aria-label="Toggle Fullscreen"
               >
                 <Maximize className="h-4 w-4" />
               </Button>

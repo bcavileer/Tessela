@@ -11,7 +11,6 @@ export const INITIAL_STATE: TilingState = {
   animationSpeed: 'normal',
   tileSize: 40,
   rotation: 0,
-  isLoading: false,
   tileSpacing: 0,
   patternParams: {
     truncationLevel: 1,
@@ -23,7 +22,7 @@ export const INITIAL_STATE: TilingState = {
   },
 };
 
-const colors: ColorScheme[] = ['default', 'rainbow', 'monochrome', 'pastel', 'ocean', 'sunset', 'forest', 'neon', 'earth', 'gradient'];
+export const COLOR_SCHEMES: ColorScheme[] = ['default', 'rainbow', 'monochrome', 'pastel', 'ocean', 'sunset', 'forest', 'neon', 'earth', 'gradient'];
 const speeds: AnimationSpeed[] = ['slow', 'normal', 'fast', 'instant'];
 const tilings: TilingType[] = TILING_REGISTRY.map((entry) => entry.id);
 
@@ -75,7 +74,7 @@ export function readPermalink(search: string): { state: TilingState; invalid: st
       zoomLevel: number('zoom', INITIAL_STATE.zoomLevel, 0.1, 5),
       panX: number('panX', INITIAL_STATE.panX, -1e9, 1e9),
       panY: number('panY', INITIAL_STATE.panY, -1e9, 1e9),
-      colorScheme: choice('colorScheme', colors, INITIAL_STATE.colorScheme),
+      colorScheme: choice('colorScheme', COLOR_SCHEMES, INITIAL_STATE.colorScheme),
       showGridLines: gridLines,
       animationSpeed: choice('animationSpeed', speeds, INITIAL_STATE.animationSpeed),
       tileSize: number('tileSize', INITIAL_STATE.tileSize, 10, 100),

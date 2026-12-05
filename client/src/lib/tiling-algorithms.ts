@@ -158,7 +158,7 @@ function positionHash(p: Point): number {
   const qy = Math.round(p.y * 2);
   let h = (Math.imul(qx, 73856093) ^ Math.imul(qy, 19349663)) >>> 0;
   h = Math.imul(h ^ (h >>> 13), 0x5bd1e995) >>> 0;
-  return h ^ (h >>> 15);
+  return (h ^ (h >>> 15)) >>> 0;
 }
 
 export function getTileColor(colorScheme: ColorScheme, tile: Tile): string {

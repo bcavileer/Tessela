@@ -11,6 +11,7 @@ import { spawn } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { stripVTControlCharacters } from 'util';
 import { chromium } from 'playwright';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -38,14 +39,17 @@ function check(ok, label) {
   if (!ok) failures++;
 }
 
-async function waitForServer(url, timeoutMs = 30000) {
+async function waitForServer(url, server, isReady, timeoutMs = 30000) {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
-    try {
-      const res = await fetch(url);
-      if (res.ok) return true;
-    } catch {
-      // not up yet
+    if (server.exitCode !== null || server.signalCode !== null) return false;
+    if (isReady()) {
+      try {
+        const res = await fetch(url);
+        if (res.ok) return true;
+      } catch {
+        // not up yet
+      }
     }
     await new Promise((r) => setTimeout(r, 500));
   }
@@ -68,7 +72,7 @@ async function canvasStats(page) {
       const r = data[i], g = data[i + 1], b = data[i + 2];
       colors.add((r << 16) | (g << 8) | b);
       // Background is #f9fafb / white-ish.
-      if (!(r > 240 && g > 240 && b > 240)) colored++;
+      if (data[i + 3] > 0 && !(r > 240 && g > 240 && b > 240)) colored++;
     }
     return { coloredFraction: colored / total, distinctColors: colors.size };
   });
@@ -79,20 +83,34 @@ async function selectPattern(page, name) {
   await page.waitForTimeout(900);
 }
 
+async function canvasFitsContainer(page) {
+  return page.locator('canvas').evaluate((canvas) => {
+    const bounds = canvas.getBoundingClientRect();
+    const container = canvas.parentElement.getBoundingClientRect();
+    return Math.abs(bounds.width - container.width) < 2 &&
+      Math.abs(bounds.height - container.height) < 2 &&
+      Math.abs(canvas.width - bounds.width * devicePixelRatio) < 2 &&
+      Math.abs(canvas.height - bounds.height * devicePixelRatio) < 2;
+  });
+}
+
 async function main() {
   console.log('Starting dev server...');
-  const server = spawn('npx', ['vite', '--port', String(PORT), '--strictPort'], {
+  const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--port', String(PORT), '--strictPort'], {
     cwd: path.join(__dirname, '..'),
-    stdio: 'ignore',
-    detached: true, // own process group so we can kill the whole tree
+    stdio: ['ignore', 'pipe', 'pipe'],
   });
+  let serverOutput = '';
+  server.stdout.on('data', (data) => { serverOutput += data; });
+  server.stderr.on('data', (data) => { serverOutput += data; });
+  let browser;
 
   try {
-    if (!(await waitForServer(BASE_URL))) {
-      throw new Error('dev server did not start');
+    if (!(await waitForServer(BASE_URL, server, () => stripVTControlCharacters(serverOutput).includes('Local:')))) {
+      throw new Error(`dev server did not start: ${serverOutput}`);
     }
 
-    const browser = await chromium.launch();
+    browser = await chromium.launch();
     const page = await browser.newPage({
       viewport: { width: 1400, height: 900 },
       permissions: ['clipboard-read', 'clipboard-write'],
@@ -101,6 +119,61 @@ async function main() {
     page.on('pageerror', (e) => pageErrors.push(e.message));
     await page.goto(BASE_URL, { waitUntil: 'networkidle' });
     await page.waitForTimeout(1500);
+
+    console.log('Sidebar and fullscreen:');
+    await page.getByTitle('Hide Sidebar').click();
+    await page.waitForTimeout(600);
+    check(await page.locator('aside').evaluate((sidebar) => sidebar.inert), 'hidden sidebar controls are not keyboard-focusable');
+    check(await canvasFitsContainer(page), 'canvas fills the expanded area when the sidebar is hidden');
+    check((await canvasStats(page)).coloredFraction > 0.5, 'expanded canvas is rendered');
+    await page.screenshot({ path: path.join(OUT, 'sidebar-collapsed.png') });
+    await page.getByTitle('Show Sidebar').click();
+    await page.waitForTimeout(600);
+    check(!(await page.locator('aside').evaluate((sidebar) => sidebar.inert)), 'shown sidebar controls are available again');
+    check(await canvasFitsContainer(page), 'canvas fits again when the sidebar is shown');
+    await page.getByTitle('Toggle Fullscreen').click();
+    await page.waitForTimeout(600);
+    check(await page.evaluate(() => !!document.fullscreenElement), 'canvas enters fullscreen');
+    check(await canvasFitsContainer(page), 'canvas fills fullscreen');
+    check((await canvasStats(page)).coloredFraction > 0.5, 'fullscreen canvas is rendered');
+    check(await page.getByTitle('Exit Fullscreen').isVisible(), 'fullscreen has an accessible exit control');
+    check(await page.getByTitle('Exit Fullscreen').evaluate((button) => document.activeElement === button), 'fullscreen exit receives keyboard focus');
+    await page.screenshot({ path: path.join(OUT, 'fullscreen.png') });
+    await page.evaluate(() => {
+      document.exitFullscreen = () => Promise.reject(new Error('Exit denied for test'));
+    });
+    await page.getByTitle('Exit Fullscreen').click();
+    const fullscreenError = page.getByRole('alert').filter({ hasText: 'Exit denied for test' });
+    await fullscreenError.waitFor();
+    check(await fullscreenError.isVisible(), 'fullscreen exit failures are visible in fullscreen');
+    await page.evaluate(() => { delete document.exitFullscreen; });
+    await page.getByTitle('Exit Fullscreen').click();
+    await page.waitForTimeout(600);
+    check(await page.evaluate(() => !document.fullscreenElement), 'exit button leaves fullscreen');
+    check(await page.getByTitle('Toggle Fullscreen').evaluate((button) => document.activeElement === button), 'focus returns after fullscreen');
+    await page.getByTitle('Toggle Fullscreen').click();
+    await page.waitForTimeout(600);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(600);
+    const exitedWithEscape = await page.evaluate(() => !document.fullscreenElement);
+    check(exitedWithEscape, 'Escape exits fullscreen');
+    if (!exitedWithEscape) await page.evaluate(() => document.exitFullscreen());
+    await page.waitForTimeout(600);
+    check(await canvasFitsContainer(page), 'canvas fits the normal layout after fullscreen');
+    check((await canvasStats(page)).coloredFraction > 0.5, 'normal canvas is rendered after fullscreen');
+    await page.evaluate(() => {
+      document.querySelector('.tessella-canvas-wrapper').requestFullscreen = () => Promise.reject(new Error('Fullscreen denied for test'));
+    });
+    await page.getByTitle('Toggle Fullscreen').click();
+    check(await page.getByText('Unable to change fullscreen', { exact: true }).isVisible(), 'fullscreen failures are reported');
+    await page.evaluate(() => {
+      delete document.querySelector('.tessella-canvas-wrapper').requestFullscreen;
+    });
+    await page.getByRole('button', { name: 'View Controls' }).click();
+    await page.getByRole('slider', { name: 'Zoom Level' }).waitFor({ state: 'hidden' });
+    check(!(await page.getByRole('slider', { name: 'Zoom Level' }).isVisible()), 'view controls can be collapsed');
+    await page.getByRole('button', { name: 'View Controls' }).click();
+    check(await page.getByRole('slider', { name: 'Zoom Level' }).isVisible(), 'view controls can be reopened');
 
     console.log('Shareable links:');
     await selectPattern(page, 'Square Tiling');
@@ -141,6 +214,129 @@ async function main() {
     } finally {
       await page.context().setOffline(false);
     }
+
+    console.log('Controls and export:');
+    await selectPattern(page, 'Hexagonal Tiling');
+    const zoom = page.getByRole('slider', { name: 'Zoom Level' });
+    await zoom.focus();
+    await page.keyboard.press('ArrowRight');
+    check(Number(await zoom.getAttribute('aria-valuenow')) > 1, 'zoom slider works with the keyboard');
+    for (const name of ['Tile Size', 'Rotation', 'Tile Spacing']) {
+      const slider = page.getByRole('slider', { name });
+      const before = Number(await slider.getAttribute('aria-valuenow'));
+      await slider.focus();
+      await page.keyboard.press('ArrowRight');
+      check(Number(await slider.getAttribute('aria-valuenow')) > before, `${name} slider works with the keyboard`);
+    }
+    const grid = page.getByRole('checkbox', { name: 'Show Grid Lines' });
+    await grid.uncheck();
+    check(!(await grid.isChecked()), 'grid lines can be turned off');
+    await grid.check();
+    await page.getByRole('combobox', { name: 'Color Scheme' }).click();
+    await page.getByRole('option', { name: 'Sunset' }).click();
+    check((await page.getByRole('combobox', { name: 'Color Scheme' }).innerText()).includes('Sunset'), 'color scheme can be selected');
+    await page.getByRole('combobox', { name: 'Hexagon Orientation' }).click();
+    await page.getByRole('option', { name: 'Flat Top' }).click();
+    check((await page.getByRole('combobox', { name: 'Hexagon Orientation' }).innerText()).includes('Flat Top'), 'pattern-specific option can be selected');
+    await page.waitForTimeout(400);
+    const viewBeforeRandomize = await page.evaluate(() => {
+      const p = new URLSearchParams(location.search);
+      return { zoom: p.get('zoom'), panX: p.get('panX'), panY: p.get('panY') };
+    });
+    await page.getByRole('button', { name: 'Randomize' }).click();
+    check((await page.getByRole('combobox', { name: 'Color Scheme' }).innerText()) !== 'Sunset', 'Randomize changes the color scheme');
+    check((await page.getByRole('combobox', { name: 'Hexagon Orientation' }).innerText()).includes('Pointy'), 'Randomize changes the current pattern setting');
+    await page.waitForTimeout(400);
+    const afterRandomize = await page.evaluate(() => {
+      const p = new URLSearchParams(location.search);
+      return { tiling: p.get('tiling'), zoom: p.get('zoom'), panX: p.get('panX'), panY: p.get('panY') };
+    });
+    check(afterRandomize.tiling === 'hexagonal' && afterRandomize.zoom === viewBeforeRandomize.zoom &&
+      afterRandomize.panX === viewBeforeRandomize.panX && afterRandomize.panY === viewBeforeRandomize.panY,
+    'Randomize retains the tiling and view');
+    await page.getByRole('button', { name: 'Reset View' }).click();
+    await page.waitForTimeout(400);
+    check(await page.evaluate(() => {
+      const p = new URLSearchParams(location.search);
+      return p.get('zoom') === '1' && p.get('panX') === '0' && p.get('panY') === '0' && p.get('rotation') === '0';
+    }), 'Reset View restores the view');
+    await page.getByRole('button', { name: 'Export Image' }).click();
+    check(await page.getByRole('slider', { name: 'Quality' }).isVisible(), 'export quality has an accessible name');
+    await page.getByRole('combobox', { name: 'Export Size' }).click();
+    await page.getByRole('option', { name: 'Custom Size' }).click();
+    await page.getByRole('spinbutton', { name: 'Width' }).fill('300');
+    await page.getByRole('spinbutton', { name: 'Height' }).fill('200');
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download' }).click();
+    const download = await downloadPromise;
+    const png = fs.readFileSync(await download.path());
+    check(png.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) &&
+      png.readUInt32BE(16) === 300 && png.readUInt32BE(20) === 200,
+    'PNG export downloads the requested dimensions');
+    await page.getByRole('button', { name: 'Export Image' }).click();
+    await page.getByRole('combobox', { name: 'Export Format' }).click();
+    await page.getByRole('option', { name: /JPEG/ }).click();
+    const quality = page.getByRole('slider', { name: 'Quality' });
+    await quality.focus();
+    await page.keyboard.press('ArrowLeft');
+    check(Number(await quality.getAttribute('aria-valuenow')) < 0.9, 'export quality works with the keyboard');
+    const jpegDownload = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download' }).click();
+    const jpeg = fs.readFileSync(await (await jpegDownload).path());
+    check(jpeg[0] === 0xff && jpeg[1] === 0xd8 && jpeg[2] === 0xff, 'JPEG export downloads a JPEG image');
+    await page.getByRole('button', { name: 'Export Image' }).click();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await page.getByRole('dialog').waitFor({ state: 'hidden' });
+    check(!(await page.getByRole('dialog').isVisible()), 'export can be cancelled');
+    await selectPattern(page, 'Triangular Tiling');
+    await page.getByRole('combobox', { name: 'Triangle Type' }).click();
+    await page.getByRole('option', { name: /Scalene/ }).click();
+    check((await page.getByRole('combobox', { name: 'Triangle Type' }).innerText()).includes('Scalene'), 'triangle shape can be selected');
+    await selectPattern(page, 'Snub Square');
+    await page.getByRole('combobox', { name: 'Handedness' }).click();
+    await page.getByRole('option', { name: /Left-handed/ }).click();
+    check((await page.getByRole('combobox', { name: 'Handedness' }).innerText()).includes('Left-handed'), 'snub handedness can be selected');
+    await selectPattern(page, 'Truncated Square');
+    const truncation = page.getByRole('slider', { name: 'Truncation Level' });
+    await truncation.focus();
+    await page.keyboard.press('ArrowLeft');
+    check(Number(await truncation.getAttribute('aria-valuenow')) < 1, 'truncation slider works with the keyboard');
+    await selectPattern(page, 'Penrose Tiling');
+    await page.getByRole('combobox', { name: 'Penrose Type' }).click();
+    await page.getByRole('option', { name: /P2/ }).click();
+    check((await page.getByRole('combobox', { name: 'Penrose Type' }).innerText()).includes('P2'), 'Penrose variant can be selected');
+    const detail = page.getByRole('slider', { name: 'Detail Level' });
+    await detail.focus();
+    await page.keyboard.press('ArrowLeft');
+    check(Number(await detail.getAttribute('aria-valuenow')) === 3, 'Penrose detail slider works with the keyboard');
+    await page.waitForTimeout(500);
+    const p2Canvas = await page.locator('canvas').evaluate((canvas) => canvas.toDataURL());
+    await page.getByRole('combobox', { name: 'Penrose Type' }).click();
+    await page.getByRole('option', { name: /P1/ }).click();
+    await page.waitForTimeout(1000);
+    check((await canvasStats(page)).coloredFraction > 0.5 &&
+      p2Canvas !== await page.locator('canvas').evaluate((canvas) => canvas.toDataURL()),
+    'Penrose P1 renders when selected');
+    await page.getByRole('combobox', { name: 'Penrose Type' }).click();
+    await page.getByRole('option', { name: /P3/ }).click();
+
+    console.log('Install prompt:');
+    const showInstallPrompt = () => page.evaluate(() => {
+      const event = new Event('beforeinstallprompt', { cancelable: true });
+      event.prompt = async () => { window.promptCalledForTest = true; };
+      event.userChoice = Promise.resolve({ outcome: 'dismissed', platform: 'web' });
+      window.dispatchEvent(event);
+    });
+    await showInstallPrompt();
+    await page.getByRole('button', { name: 'Install', exact: true }).click();
+    check(await page.evaluate(() => window.promptCalledForTest === true), 'Install invokes the browser prompt');
+    await showInstallPrompt();
+    await page.getByRole('button', { name: 'Dismiss install prompt' }).click();
+    check(!(await page.getByText('Install Tessella', { exact: true }).isVisible()), 'install prompt close button dismisses it');
+    await page.evaluate(() => sessionStorage.removeItem('pwa-prompt-dismissed'));
+    await showInstallPrompt();
+    await page.getByRole('button', { name: 'Later', exact: true }).click();
+    check(!(await page.getByText('Install Tessella', { exact: true }).isVisible()), 'install prompt can be dismissed');
 
     console.log('Rendering all patterns:');
     for (const name of PATTERNS) {
@@ -196,16 +392,82 @@ async function main() {
       zoomStats.coloredFraction > 0.5,
       `viewport filled at minimum zoom (${Math.round(zoomStats.coloredFraction * 100)}%)`
     );
+    await page.goto(`${BASE_URL}?zoom=4`, { waitUntil: 'networkidle' });
+    const highZoom = page.getByRole('slider', { name: 'Zoom Level' });
+    check(await highZoom.getAttribute('aria-valuemax') === '5', 'sidebar zoom supports the canvas zoom range');
+    await page.locator('aside').getByRole('button', { name: 'Zoom in', exact: true }).click();
+    check(Number(await highZoom.getAttribute('aria-valuenow')) > 4, 'zooming in above 300% does not zoom out');
+
+    console.log('Mobile and high-DPI layout:');
+    const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+    mobile.on('pageerror', (e) => pageErrors.push(e.message));
+    await mobile.goto(BASE_URL, { waitUntil: 'networkidle' });
+    await mobile.waitForTimeout(800);
+    check(await canvasFitsContainer(mobile), 'high-DPI canvas backing size matches the initial viewport');
+    await mobile.getByTitle('Hide Sidebar').click();
+    await mobile.waitForTimeout(600);
+    check(await canvasFitsContainer(mobile), 'mobile canvas fills the area after hiding the sidebar');
+    check((await canvasStats(mobile)).coloredFraction > 0.5, 'mobile high-DPI canvas is rendered');
+    await mobile.setViewportSize({ width: 430, height: 800 });
+    await mobile.waitForTimeout(600);
+    check(await canvasFitsContainer(mobile), 'canvas responds to a mobile viewport resize');
+    check((await canvasStats(mobile)).coloredFraction > 0.5, 'resized mobile canvas is rendered');
+    await mobile.close();
+
+    const highDpi = await browser.newPage({ viewport: { width: 1400, height: 900 }, deviceScaleFactor: 2 });
+    highDpi.on('pageerror', (e) => pageErrors.push(e.message));
+    await highDpi.goto(BASE_URL, { waitUntil: 'networkidle' });
+    await highDpi.waitForTimeout(800);
+    const highDpiCanvas = highDpi.locator('canvas');
+    const beforeHighDpiPan = await highDpiCanvas.screenshot();
+    await highDpi.getByTitle('Zoom In').click();
+    const highDpiBox = await highDpiCanvas.boundingBox();
+    await highDpi.mouse.move(highDpiBox.x + highDpiBox.width / 2, highDpiBox.y + highDpiBox.height / 2);
+    await highDpi.mouse.down();
+    await highDpi.mouse.move(highDpiBox.x + highDpiBox.width / 2 + 100, highDpiBox.y + highDpiBox.height / 2 + 50, { steps: 8 });
+    await highDpi.mouse.up();
+    await highDpi.waitForTimeout(600);
+    check(!beforeHighDpiPan.equals(await highDpiCanvas.screenshot()) &&
+      (await canvasStats(highDpi)).coloredFraction > 0.5,
+    'high-DPI canvas stays rendered after zoom and pan');
+    await highDpi.getByRole('button', { name: 'Export Image' }).click();
+    const highDpiDownload = highDpi.waitForEvent('download');
+    await highDpi.getByRole('button', { name: 'Download' }).click();
+    const imageBase64 = fs.readFileSync(await (await highDpiDownload).path()).toString('base64');
+    const matchingFraction = await highDpi.evaluate(async (data) => {
+      const canvas = document.querySelector('canvas');
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      if (image.width !== canvas.width || image.height !== canvas.height) return 0;
+      const scratch = document.createElement('canvas');
+      scratch.width = image.width;
+      scratch.height = image.height;
+      const ctx = scratch.getContext('2d');
+      ctx.drawImage(image, 0, 0);
+      const visible = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+      const exported = ctx.getImageData(0, 0, image.width, image.height).data;
+      let total = 0, matches = 0;
+      for (let y = 10; y < image.height; y += 37) {
+        for (let x = 10; x < image.width; x += 37) {
+          const i = (y * image.width + x) * 4;
+          if (visible[i] === exported[i] && visible[i + 1] === exported[i + 1] &&
+            visible[i + 2] === exported[i + 2] && visible[i + 3] === exported[i + 3]) matches++;
+          total++;
+        }
+      }
+      return matches / total;
+    }, imageBase64);
+    check(matchingFraction === 1, `Current Canvas export matches the high-DPI view (${Math.round(matchingFraction * 100)}% sampled pixels)`);
+    await highDpi.close();
 
     check(pageErrors.length === 0, `no page errors (${pageErrors.length})${pageErrors[0] ? ': ' + pageErrors[0] : ''}`);
 
-    await browser.close();
   } finally {
-    // Kill the entire process group (npx spawns vite as a child).
-    try {
-      process.kill(-server.pid, 'SIGTERM');
-    } catch {
-      server.kill();
+    if (browser) await browser.close();
+    if (server.exitCode === null && server.signalCode === null) {
+      server.kill('SIGTERM');
+      await new Promise((resolve) => server.once('exit', resolve));
     }
   }
 
