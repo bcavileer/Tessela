@@ -6,3 +6,4 @@ vite.config.ts.*
 *.tar.gz
 e2e/screenshots/
 .wrangler/
+tmp/
