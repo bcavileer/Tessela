@@ -88,7 +88,7 @@ export function ExportDialog({ onExport, children }: ExportDialogProps) {
       <DialogTrigger asChild>
         {children}
       </DialogTrigger>
-      <DialogContent className="export-dialog sm:max-w-md">
+      <DialogContent className="export-dialog sm:max-w-md max-h-[90vh] max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="export-dialog-title flex items-center space-x-2">
             <Download className="h-5 w-5" />

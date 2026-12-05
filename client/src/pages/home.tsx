@@ -8,6 +8,7 @@ import { TilingInspector } from '@/components/tiling-inspector';
 import { PWAInstallPrompt } from '@/components/pwa-install-prompt';
 import { TilingState, TilingType, CanvasState } from '@/types/tiling';
 import { Button } from '@/components/ui/button';
+import * as Dialog from '@radix-ui/react-dialog';
 import { MousePointer, Maximize, Menu, X } from 'lucide-react';
 import tessellationBg from '@assets/tessella_header.webp';
 import tessellaLogo from '@assets/android-icon-96x96.png';
@@ -40,16 +41,31 @@ export default function Home() {
   });
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [isMobile, setIsMobile] = useState(() => window.matchMedia('(max-width: 639px)').matches);
+  const [mobileControlsOpen, setMobileControlsOpen] = useState(false);
+  const [statusExpanded, setStatusExpanded] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [fullscreenError, setFullscreenError] = useState<string | null>(null);
   const canvasWrapperRef = useRef<HTMLDivElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
+  const mobileControlsButtonRef = useRef<HTMLButtonElement>(null);
+  const desktopSidebarButtonRef = useRef<HTMLButtonElement>(null);
   const fullscreenButtonRef = useRef<HTMLButtonElement>(null);
   const wasFullscreenRef = useRef(false);
 
   useEffect(() => {
     if (sidebarRef.current) sidebarRef.current.inert = sidebarCollapsed;
-  }, [sidebarCollapsed]);
+  }, [sidebarCollapsed, isMobile]);
+
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 639px)');
+    const onChange = (event: MediaQueryListEvent) => {
+      setMobileControlsOpen(false);
+      setIsMobile(event.matches);
+    };
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
 
   useEffect(() => {
     warnInvalidLink(initialLink.invalid);
@@ -228,11 +244,31 @@ export default function Home() {
   };
 
   const currentTilingDef = getTiling(tilingState.currentTiling);
+  const sidebarContent = (
+    <>
+      <div className="tessella-tiling-selector">
+        <TilingSidebar currentTiling={tilingState.currentTiling} onTilingSelect={handleTilingSelect} />
+      </div>
+      <div className="tessella-pattern-controls">
+        <PatternControls tilingState={tilingState} onStateChange={updateTilingState} />
+      </div>
+      <div className="tessella-tiling-controls">
+        <TilingControls
+          tilingState={tilingState}
+          onStateChange={updateTilingState}
+          onExportImage={handleExportImage}
+          onResetView={handleResetView}
+          onRandomize={handleRandomize}
+          onCopyLink={handleCopyLink}
+        />
+      </div>
+    </>
+  );
 
   return (
     <div className="tessella-app h-screen h-[100dvh] bg-gray-50 flex flex-col">
       {/* Header */}
-      <header 
+      {!isMobile && <header
         className="tessella-header shadow-sm border-b border-gray-200 z-50 relative overflow-hidden flex-shrink-0"
         style={{
           backgroundImage: `url(${tessellationBg})`,
@@ -244,8 +280,9 @@ export default function Home() {
         <div className="absolute inset-0 bg-white/80 backdrop-blur-sm"></div>
         <div className="tessella-header-content max-w-full mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="flex justify-between items-center h-16">
-            <div className="tessella-logo flex items-center space-x-3">
+            <div className="tessella-logo flex flex-wrap items-center gap-x-3 gap-y-2">
               <Button
+                ref={desktopSidebarButtonRef}
                 variant="ghost"
                 size="sm"
                 onClick={toggleSidebar}
@@ -267,11 +304,11 @@ export default function Home() {
             </div>
           </div>
         </div>
-      </header>
+      </header>}
 
       <div className="tessella-layout flex flex-1 min-h-0">
         {/* Sidebar */}
-        <aside 
+        {!isMobile && <aside
           ref={sidebarRef}
           aria-hidden={sidebarCollapsed}
           className={`tessella-sidebar bg-white shadow-sm border-r border-gray-200 flex flex-col overflow-y-auto flex-shrink-0 transition-all duration-300 ease-in-out ${
@@ -281,37 +318,58 @@ export default function Home() {
           }`} 
           style={{ minWidth: sidebarCollapsed ? '0' : '16rem' }}
         >
-          <div className="tessella-tiling-selector">
-            <TilingSidebar
-              currentTiling={tilingState.currentTiling}
-              onTilingSelect={handleTilingSelect}
-            />
-          </div>
-          
-          <div className="tessella-pattern-controls">
-            <PatternControls
-              tilingState={tilingState}
-              onStateChange={updateTilingState}
-            />
-          </div>
-          
-          <div className="tessella-tiling-controls">
-            <TilingControls
-              tilingState={tilingState}
-              onStateChange={updateTilingState}
-              onExportImage={handleExportImage}
-              onResetView={handleResetView}
-              onRandomize={handleRandomize}
-              onCopyLink={handleCopyLink}
-            />
-          </div>
-        </aside>
+          {sidebarContent}
+        </aside>}
+        {isMobile && (
+          <Dialog.Root open={mobileControlsOpen} onOpenChange={setMobileControlsOpen}>
+            <Dialog.Portal>
+              <Dialog.Overlay className="fixed inset-0 z-50" />
+              <Dialog.Content
+                aria-describedby={undefined}
+                className="fixed inset-y-0 left-0 z-50 w-[min(280px,calc(100vw-64px))] overflow-y-auto bg-white shadow-lg"
+                onCloseAutoFocus={(event) => {
+                  event.preventDefault();
+                  if (window.matchMedia('(max-width: 639px)').matches) {
+                    mobileControlsButtonRef.current?.focus();
+                  } else {
+                    desktopSidebarButtonRef.current?.focus();
+                  }
+                }}
+              >
+                <div className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-200 bg-white px-3 py-2">
+                  <Dialog.Title className="font-semibold text-gray-900">Controls</Dialog.Title>
+                  <Dialog.Close asChild>
+                    <Button variant="ghost" size="sm" aria-label="Close controls">
+                      <X className="h-5 w-5" />
+                    </Button>
+                  </Dialog.Close>
+                </div>
+                {sidebarContent}
+              </Dialog.Content>
+            </Dialog.Portal>
+          </Dialog.Root>
+        )}
 
         {/* Main Content */}
         <main className="tessella-main flex-1 flex flex-col min-w-0 min-h-0">
+          {isMobile && <h1 className="sr-only">Tessella</h1>}
           {/* Toolbar */}
-          <div className="tessella-toolbar bg-white border-b border-gray-200 p-4 flex flex-wrap gap-2 items-center justify-between">
-            <div className="tessella-tiling-info flex items-center space-x-4">
+          <div className="tessella-toolbar bg-white border-b border-gray-200 p-2 sm:p-4 flex flex-wrap gap-2 items-center justify-between">
+            {isMobile && (
+              <Button
+                ref={mobileControlsButtonRef}
+                variant="outline"
+                size="sm"
+                onClick={() => setMobileControlsOpen(true)}
+                aria-haspopup="dialog"
+                aria-expanded={mobileControlsOpen}
+                className="order-1"
+              >
+                <Menu className="h-4 w-4 mr-2" />
+                Controls
+              </Button>
+            )}
+            <div className="tessella-tiling-info order-3 sm:order-none flex flex-1 basis-full sm:basis-auto flex-wrap items-center gap-x-4 min-w-0">
               <h2 className="text-lg font-medium text-gray-900">
                 {currentTilingDef?.name || 'Unknown Tiling'}
               </h2>
@@ -323,14 +381,14 @@ export default function Home() {
               </div>
             </div>
             
-            <div className="flex items-center space-x-3">
+            <div className="order-2 sm:order-none flex flex-wrap items-center gap-2 sm:gap-3">
               <TilingAbout tilingState={tilingState} />
               <TilingInspector tilingState={tilingState} />
-              <div className="text-sm text-gray-500">
+              <div className="hidden sm:block text-sm text-gray-500">
                 <span className="font-mono">Scale: {Math.round(tilingState.zoomLevel * 100)}%</span>
               </div>
               
-              <div className="flex items-center space-x-1">
+              <div className="hidden sm:flex items-center space-x-1">
                 <div className="w-2 h-2 bg-green-500 rounded-full"></div>
                 <span className="text-xs text-gray-500">Ready</span>
               </div>
@@ -354,49 +412,58 @@ export default function Home() {
       {/* Canvas Status Bar - Responsive positioning and layout */}
       <div 
         className={`canvas-status-bar fixed bottom-4 z-50 pointer-events-none right-0 justify-center flex px-4 transition-all duration-300 ease-in-out ${
-          sidebarCollapsed ? 'left-0' : 'left-64 sm:left-72 lg:left-80'
+          sidebarCollapsed ? 'left-0' : 'left-0 sm:left-72 lg:left-80'
         }`}
       >
-        <div className="status-bar-content bg-white/90 backdrop-blur-sm rounded-lg shadow-md border border-gray-200 p-3 pointer-events-auto">
-          <div className="status-bar-inner flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 lg:gap-6 text-sm">
-            {/* Top row / Left section on larger screens */}
-            <div className="status-primary-section flex flex-wrap items-center gap-4 lg:gap-6">
-              <span className="coordinates-display text-gray-600 flex items-center">
-                <MousePointer className="h-3 w-3 mr-1.5" />
-                <span className="coordinate-values font-mono">x: {mousePos.x}, y: {mousePos.y}</span>
-              </span>
-              <span className="scale-display text-gray-600 flex items-center">
-                <span className="mr-1">Scale:</span>
-                <span className="scale-value font-mono">{Math.round(tilingState.zoomLevel * 100)}%</span>
-              </span>
-            </div>
-            
-            {/* Bottom row / Right section on larger screens */}
-            <div className="status-secondary-section flex flex-wrap items-center gap-4 lg:gap-6">
-              <span className="render-time-display text-gray-600 flex items-center">
-                <span className="mr-1">Render:</span>
-                <span className="render-time-value font-mono">{Math.round(canvasState.renderTime)}ms</span>
-              </span>
-              <span className="fps-display text-gray-600 flex items-center">
-                <span className={`fps-indicator w-2 h-2 rounded-full mr-1.5 ${
-                  canvasState.fps === 0 ? 'bg-gray-400' : 'bg-green-500'
-                }`}></span>
-                <span className="fps-value font-mono">
-                  {canvasState.fps === 0 ? 'Idle' : `${canvasState.fps} FPS`}
+        <div className="status-bar-content bg-white/90 backdrop-blur-sm rounded-lg shadow-md border border-gray-200 p-2 sm:p-3 pointer-events-auto">
+          <div className="status-bar-inner flex flex-wrap items-center gap-2 lg:gap-6 text-sm">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="sm:hidden"
+              aria-expanded={statusExpanded}
+              aria-controls="canvas-status-details"
+              onClick={() => setStatusExpanded((expanded) => !expanded)}
+            >
+              {statusExpanded ? 'Hide status' : 'Status'}
+            </Button>
+            <div id="canvas-status-details" className={`${statusExpanded ? 'flex' : 'hidden'} sm:flex flex-wrap items-center gap-2 lg:gap-6`}>
+              <div className="status-primary-section flex flex-wrap items-center gap-4 lg:gap-6">
+                <span className="coordinates-display text-gray-600 flex items-center">
+                  <MousePointer className="h-3 w-3 mr-1.5" />
+                  <span className="coordinate-values font-mono">x: {mousePos.x}, y: {mousePos.y}</span>
                 </span>
-              </span>
-              <Button
-                ref={fullscreenButtonRef}
-                variant="ghost"
-                size="sm"
-                onClick={handleFullscreen}
-                className="fullscreen-btn text-primary hover:text-primary-dark flex-shrink-0"
-                title="Toggle Fullscreen"
-                aria-label="Toggle Fullscreen"
-              >
-                <Maximize className="h-4 w-4" />
-              </Button>
+                <span className="scale-display text-gray-600 flex items-center">
+                  <span className="mr-1">Scale:</span>
+                  <span className="scale-value font-mono">{Math.round(tilingState.zoomLevel * 100)}%</span>
+                </span>
+              </div>
+              <div className="status-secondary-section flex flex-wrap items-center gap-4 lg:gap-6">
+                <span className="render-time-display text-gray-600 flex items-center">
+                  <span className="mr-1">Render:</span>
+                  <span className="render-time-value font-mono">{Math.round(canvasState.renderTime)}ms</span>
+                </span>
+                <span className="fps-display text-gray-600 flex items-center">
+                  <span className={`fps-indicator w-2 h-2 rounded-full mr-1.5 ${
+                    canvasState.fps === 0 ? 'bg-gray-400' : 'bg-green-500'
+                  }`}></span>
+                  <span className="fps-value font-mono">
+                    {canvasState.fps === 0 ? 'Idle' : `${canvasState.fps} FPS`}
+                  </span>
+                </span>
+              </div>
             </div>
+            <Button
+              ref={fullscreenButtonRef}
+              variant="ghost"
+              size="sm"
+              onClick={handleFullscreen}
+              className="fullscreen-btn text-primary hover:text-primary-dark flex-shrink-0"
+              title="Toggle Fullscreen"
+              aria-label="Toggle Fullscreen"
+            >
+              <Maximize className="h-4 w-4" />
+            </Button>
           </div>
         </div>
       </div>

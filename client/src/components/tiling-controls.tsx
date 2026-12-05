@@ -132,7 +132,7 @@ export function TilingControls({
               </div>
               <Button
                 onClick={onRandomize}
-                className="w-full px-2 text-xs sm:text-sm bg-primary-material hover:bg-primary-dark text-white"
+                className="w-full h-auto min-h-10 flex-wrap whitespace-normal px-2 py-2 text-xs sm:text-sm bg-primary-material hover:bg-primary-dark text-white"
               >
                 <Shuffle className="h-4 w-4 mr-2" />
                 Randomize Pattern & Colors
@@ -199,7 +199,7 @@ export function TilingControls({
                   Angle: {tilingState.rotation}°
                 </div>
               </div>
-              <Button onClick={onResetView} variant="outline" className="w-full">
+              <Button onClick={onResetView} variant="outline" className="w-full h-auto min-h-10 flex-wrap whitespace-normal py-2">
                 <RotateCcw className="h-4 w-4 mr-2" />
                 Reset View
               </Button>
@@ -240,14 +240,14 @@ export function TilingControls({
               <ExportDialog onExport={onExportImage}>
                 <Button
                   variant="outline"
-                  className="w-full border-primary-material text-primary-material hover:bg-blue-50"
+                  className="w-full h-auto min-h-10 flex-wrap whitespace-normal py-2 border-primary-material text-primary-material hover:bg-blue-50"
                 >
                   <Download className="h-4 w-4 mr-2" />
                   Export Image
                 </Button>
               </ExportDialog>
 
-              <Button onClick={onCopyLink} variant="outline" className="w-full">
+              <Button onClick={onCopyLink} variant="outline" className="w-full h-auto min-h-10 flex-wrap whitespace-normal py-2">
                 <Link className="h-4 w-4 mr-2" />
                 Copy Link
               </Button>

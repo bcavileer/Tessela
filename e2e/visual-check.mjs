@@ -6,6 +6,7 @@
  * never blanks the canvas, and deep zoom-out still fills the viewport.
  *
  * Usage: npm run test:e2e   (screenshots land in e2e/screenshots/)
+ * To reuse a running server: E2E_BASE_URL=http://localhost:5000/ npm run test:e2e
  */
 import { spawn } from 'child_process';
 import fs from 'fs';
@@ -19,7 +20,7 @@ const OUT = path.join(__dirname, 'screenshots');
 fs.mkdirSync(OUT, { recursive: true });
 
 const PORT = process.env.PORT || 5000;
-const BASE_URL = `http://localhost:${PORT}/`;
+const BASE_URL = process.env.E2E_BASE_URL || `http://localhost:${PORT}/`;
 
 const PATTERNS = [
   'Square Tiling',
@@ -134,20 +135,20 @@ async function compareSvgToCanvas(page, text) {
 }
 
 async function main() {
-  console.log('Starting dev server...');
-  const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--port', String(PORT), '--strictPort'], {
-    cwd: path.join(__dirname, '..'),
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  const server = process.env.E2E_BASE_URL ? null : spawn(
+    process.execPath, ['node_modules/vite/bin/vite.js', '--port', String(PORT), '--strictPort'],
+    { cwd: path.join(__dirname, '..'), stdio: ['ignore', 'pipe', 'pipe'] }
+  );
   let serverOutput = '';
-  server.stdout.on('data', (data) => { serverOutput += data; });
-  server.stderr.on('data', (data) => { serverOutput += data; });
+  server?.stdout.on('data', (data) => { serverOutput += data; });
+  server?.stderr.on('data', (data) => { serverOutput += data; });
   let browser;
 
   try {
-    if (!(await waitForServer(BASE_URL, server, () => stripVTControlCharacters(serverOutput).includes('Local:')))) {
+    if (server && !(await waitForServer(BASE_URL, server, () => stripVTControlCharacters(serverOutput).includes('Local:')))) {
       throw new Error(`dev server did not start: ${serverOutput}`);
     }
+    if (!server && !(await fetch(BASE_URL)).ok) throw new Error(`Existing test server is unavailable: ${BASE_URL}`);
 
     browser = await chromium.launch();
     const page = await browser.newPage({
@@ -250,23 +251,23 @@ async function main() {
       history.pushState(null, '', '?tiling=square');
       window.dispatchEvent(new PopStateEvent('popstate'));
     });
-    await page.getByRole('heading', { name: 'Square Tiling' }).waitFor();
+    await page.getByRole('heading', { name: 'Square Tiling', exact: true }).waitFor();
     await page.goBack();
-    await page.getByRole('heading', { name: 'Hexagonal Tiling' }).waitFor();
+    await page.getByRole('heading', { name: 'Hexagonal Tiling', exact: true }).waitFor();
     check(true, 'same-document browser back restores previous link');
     await page.goto(`${BASE_URL}?tiling=square&zoom=bad`, { waitUntil: 'networkidle' });
     check(await page.getByText('Some link settings were invalid', { exact: true }).isVisible(), 'invalid values produce a warning');
-    check(await page.getByRole('heading', { name: 'Square Tiling' }).isVisible(), 'valid settings still apply');
+    check(await page.getByRole('heading', { name: 'Square Tiling', exact: true }).isVisible(), 'valid settings still apply');
     await page.goBack({ waitUntil: 'networkidle' });
     await page.waitForTimeout(1200);
-    check(await page.getByRole('heading', { name: 'Hexagonal Tiling' }).isVisible(), 'browser back restores previous link');
+    check(await page.getByRole('heading', { name: 'Hexagonal Tiling', exact: true }).isVisible(), 'browser back restores previous link');
     await page.waitForFunction(async () =>
       navigator.serviceWorker.controller && await caches.match(location.href, { ignoreSearch: true })
     );
     await page.context().setOffline(true);
     try {
       await page.goto(`${BASE_URL}?tiling=triangular&offline=uncached`, { waitUntil: 'load' });
-      check(await page.getByRole('heading', { name: 'Triangular Tiling' }).isVisible(), 'a new link opens offline after the app is cached');
+      check(await page.getByRole('heading', { name: 'Triangular Tiling', exact: true }).isVisible(), 'a new link opens offline after the app is cached');
     } finally {
       await page.context().setOffline(false);
     }
@@ -531,19 +532,87 @@ async function main() {
     check(Number(await highZoom.getAttribute('aria-valuenow')) > 4, 'zooming in above 300% does not zoom out');
 
     console.log('Mobile and high-DPI layout:');
-    const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+    const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true });
     mobile.on('pageerror', (e) => pageErrors.push(e.message));
     await mobile.goto(BASE_URL, { waitUntil: 'networkidle' });
     await mobile.waitForTimeout(800);
     check(await canvasFitsContainer(mobile), 'high-DPI canvas backing size matches the initial viewport');
     check(await pageFitsViewport(mobile), 'mobile page does not scroll vertically');
-    check(await mobile.getByRole('button', { name: 'Randomize Pattern & Colors' }).evaluate(
+    check(await mobile.evaluate(() => document.documentElement.scrollWidth === document.documentElement.clientWidth),
+      'mobile page does not scroll horizontally');
+    check(await mobile.locator('canvas').evaluate((canvas) => Math.abs(canvas.getBoundingClientRect().width - innerWidth) < 2),
+      'mobile canvas fills the viewport width');
+    check(await mobile.locator('header').count() === 0 &&
+      await mobile.locator('.tessella-toolbar').getByRole('button', { name: 'Controls', exact: true }).isVisible(),
+    'mobile controls are in the toolbar without a separate header');
+    check(await mobile.locator('canvas').evaluate((canvas) => canvas.getBoundingClientRect().top <= 90),
+      'single mobile toolbar leaves more vertical space for the canvas');
+    const mobileControls = mobile.getByRole('button', { name: 'Controls', exact: true });
+    check(await mobileControls.getAttribute('aria-expanded') === 'false', 'mobile controls start closed');
+    await mobile.screenshot({ path: path.join(OUT, 'mobile-canvas.png') });
+    const uncoveredCanvas = await mobile.screenshot({ clip: { x: 335, y: 400, width: 30, height: 30 } });
+    await mobileControls.click();
+    const drawer = mobile.getByRole('dialog', { name: 'Controls' });
+    await drawer.waitFor();
+    check(await drawer.evaluate((element) => {
+      const bounds = element.getBoundingClientRect();
+      return bounds.width <= 280 && innerWidth - bounds.right >= 110;
+    }), 'mobile drawer leaves more canvas visible');
+    check(uncoveredCanvas.equals(await mobile.screenshot({ clip: { x: 335, y: 400, width: 30, height: 30 } })),
+      'opening the drawer does not dim the uncovered canvas');
+    check(await drawer.evaluate((element) => element.contains(document.activeElement)), 'mobile drawer receives focus');
+    await mobile.keyboard.press('Shift+Tab');
+    check(await drawer.evaluate((element) => element.contains(document.activeElement)), 'mobile drawer traps keyboard focus');
+    check(await drawer.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+      return element.scrollHeight > element.clientHeight && element.scrollTop > 0;
+    }), 'mobile drawer scrolls independently');
+    await drawer.evaluate((element) => { element.scrollTop = 0; });
+    check(await drawer.getByRole('button', { name: 'Randomize Pattern & Colors' }).evaluate(
       (button) => button.scrollWidth <= button.clientWidth
     ), 'randomize button text fits the mobile sidebar');
-    await mobile.getByTitle('Hide Sidebar').click();
-    await mobile.waitForTimeout(600);
+    await mobile.screenshot({ path: path.join(OUT, 'mobile-controls.png') });
+    const canvasBeforeColorChange = await mobile.locator('canvas').evaluate((canvas) => canvas.toDataURL());
+    await drawer.getByRole('combobox', { name: 'Color Scheme' }).click();
+    await mobile.getByRole('option', { name: 'Rainbow' }).click();
+    await mobile.waitForFunction((previous) => document.querySelector('canvas').toDataURL() !== previous, canvasBeforeColorChange);
+    await drawer.waitFor({ state: 'visible' });
+    check(await drawer.isVisible(), 'canvas updates while the narrower drawer remains open');
+    await drawer.getByRole('button', { name: /^Pattern:/ }).click();
+    await drawer.getByRole('button', { name: /^Triangular Tiling/ }).click();
+    check(await drawer.isVisible() && await drawer.getByRole('combobox', { name: 'Triangle Type' }).isVisible(),
+      'drawer stays open with options after choosing a pattern');
+    await drawer.getByRole('combobox', { name: 'Triangle Type' }).click();
+    await mobile.getByRole('option', { name: /Scalene/ }).click();
+    await drawer.getByRole('button', { name: 'Export Image' }).click();
+    const mobileExport = mobile.getByRole('dialog', { name: 'Export Pattern' });
+    await mobileExport.waitFor();
+    await mobileExport.getByRole('button', { name: 'Cancel' }).click();
+    await mobileExport.waitFor({ state: 'hidden' });
+    check(await drawer.isVisible(), 'nested export dialog closes without closing the drawer');
+    await mobile.keyboard.press('Escape');
+    await drawer.waitFor({ state: 'hidden' });
+    check(await mobileControls.evaluate((button) => document.activeElement === button), 'Escape closes drawer and restores focus');
+    check(await mobile.getByRole('heading', { name: 'Triangular Tiling' }).isVisible(),
+      'selected pattern persists after closing the drawer');
+    await mobileControls.click();
+    check((await drawer.getByRole('combobox', { name: 'Triangle Type' }).innerText()).includes('Scalene'),
+      'pattern options persist after reopening the drawer');
+    await mobile.mouse.click(375, 400);
+    await drawer.waitFor({ state: 'hidden' });
+    check(await mobileControls.evaluate((button) => document.activeElement === button), 'backdrop dismisses drawer and restores focus');
+    await mobileControls.click();
+    await drawer.getByRole('button', { name: 'Close controls' }).click();
+    await drawer.waitFor({ state: 'hidden' });
+    check(await mobileControls.evaluate((button) => document.activeElement === button), 'close button dismisses drawer and restores focus');
+    const mobileStatus = mobile.getByRole('button', { name: 'Status', exact: true });
+    check(await mobileStatus.getAttribute('aria-expanded') === 'false', 'mobile status starts collapsed');
+    await mobileStatus.click();
+    check(await mobile.getByRole('button', { name: 'Hide status' }).getAttribute('aria-expanded') === 'true' &&
+      await mobile.locator('.render-time-display').isVisible(), 'mobile status details expand');
+    await mobile.getByRole('button', { name: 'Hide status' }).click();
     await mobile.getByRole('button', { name: 'About this tiling' }).click();
-    const mobileAbout = mobile.getByRole('dialog', { name: 'About Hexagonal Tiling' });
+    const mobileAbout = mobile.getByRole('dialog', { name: 'About Triangular Tiling' });
     check(await mobileAbout.isVisible(), 'About is available on mobile with the sidebar hidden');
     check(await mobileAbout.evaluate((dialog) => {
       const bounds = dialog.getBoundingClientRect();
@@ -552,13 +621,89 @@ async function main() {
     await mobile.waitForTimeout(300);
     await mobile.screenshot({ path: path.join(OUT, 'about-mobile.png') });
     await mobile.keyboard.press('Escape');
-    check(await canvasFitsContainer(mobile), 'mobile canvas fills the area after hiding the sidebar');
+    check(await canvasFitsContainer(mobile), 'mobile canvas fills its container after closing the drawer');
     check((await canvasStats(mobile)).coloredFraction > 0.5, 'mobile high-DPI canvas is rendered');
+    await mobile.getByTitle('Toggle Fullscreen').click();
+    await mobile.waitForFunction(() => !!document.fullscreenElement);
+    check(await canvasFitsContainer(mobile), 'mobile canvas fills fullscreen');
+    await mobile.getByTitle('Exit Fullscreen').click();
+    await mobile.waitForFunction(() => !document.fullscreenElement);
+    check(await mobile.getByTitle('Toggle Fullscreen').evaluate((button) => document.activeElement === button),
+      'mobile fullscreen restores focus');
+    await mobileControls.click();
+    await drawer.getByRole('button', { name: 'Export Image' }).click();
+    await mobile.getByRole('dialog', { name: 'Export Pattern' }).waitFor();
+    await mobile.setViewportSize({ width: 900, height: 500 });
+    await drawer.waitFor({ state: 'hidden' });
+    await mobile.getByRole('dialog', { name: 'Export Pattern' }).waitFor({ state: 'hidden' });
+    await mobile.waitForFunction(() => document.activeElement?.getAttribute('title') === 'Hide Sidebar');
+    check(!(await mobile.getByRole('dialog', { name: 'Export Pattern' }).isVisible()) &&
+      await mobile.locator('aside').isVisible() &&
+      await mobile.getByTitle('Hide Sidebar').evaluate((button) => document.activeElement === button),
+    'switching to desktop closes nested dialogs and restores focus');
+    check(await mobile.evaluate(() => getComputedStyle(document.body).pointerEvents !== 'none'),
+      'switching to desktop releases the modal');
     await mobile.setViewportSize({ width: 430, height: 800 });
     await mobile.waitForTimeout(600);
+    check(await mobile.getByRole('button', { name: 'Controls', exact: true }).getAttribute('aria-expanded') === 'false',
+      'returning to mobile leaves controls closed');
     check(await canvasFitsContainer(mobile), 'canvas responds to a mobile viewport resize');
     check(await pageFitsViewport(mobile), 'resized mobile page does not scroll vertically');
+    check(await mobile.evaluate(() => document.documentElement.scrollWidth === document.documentElement.clientWidth),
+      'resized mobile page does not scroll horizontally');
     check((await canvasStats(mobile)).coloredFraction > 0.5, 'resized mobile canvas is rendered');
+    const touch = await mobile.context().newCDPSession(mobile);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 120, y: 400 }] });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 170, y: 430 }] });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await mobile.waitForTimeout(500);
+    check(await mobile.evaluate(() => Number(new URLSearchParams(location.search).get('panX')) !== 0),
+      'touch drag pans the mobile canvas');
+    const zoomBeforePinch = await mobile.evaluate(() => Number(new URLSearchParams(location.search).get('zoom')));
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 120, y: 400 }, { x: 220, y: 400 }] });
+    await mobile.waitForTimeout(50);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 100, y: 400 }, { x: 240, y: 400 }] });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await mobile.waitForTimeout(500);
+    check(await mobile.evaluate(() => Number(new URLSearchParams(location.search).get('zoom'))) > zoomBeforePinch,
+      'pinch gesture zooms the mobile canvas');
+    await touch.detach();
+    const landscape = await browser.newPage({ viewport: { width: 568, height: 320 }, deviceScaleFactor: 2, reducedMotion: 'reduce' });
+    await landscape.goto(BASE_URL, { waitUntil: 'networkidle' });
+    check(await pageFitsViewport(landscape) && await canvasFitsContainer(landscape) &&
+      await landscape.locator('canvas').evaluate((canvas) => canvas.getBoundingClientRect().height > 0) &&
+      await landscape.evaluate(() => document.documentElement.scrollWidth === document.documentElement.clientWidth),
+    'short landscape layout fits the viewport and keeps the canvas visible');
+    await landscape.getByRole('button', { name: 'Controls', exact: true }).click();
+    check(await landscape.getByRole('dialog', { name: 'Controls' }).isVisible(), 'drawer opens with reduced motion');
+    await landscape.screenshot({ path: path.join(OUT, 'mobile-landscape.png') });
+    await landscape.getByRole('dialog', { name: 'Controls' }).getByRole('button', { name: 'Export Image' }).click();
+    const landscapeExport = landscape.getByRole('dialog', { name: 'Export Pattern' });
+    await landscapeExport.waitFor();
+    check(await landscapeExport.evaluate((dialog) => {
+      const bounds = dialog.getBoundingClientRect();
+      return bounds.top >= 0 && bounds.bottom <= innerHeight && dialog.scrollHeight > dialog.clientHeight;
+    }), 'landscape export dialog fits and scrolls within the viewport');
+    await landscapeExport.getByRole('button', { name: 'Cancel' }).click();
+    await landscapeExport.waitFor({ state: 'hidden' });
+    check(await landscape.getByRole('dialog', { name: 'Controls' }).isVisible(), 'landscape export returns to the drawer');
+    await landscape.close();
+    const largeText = await browser.newPage({ viewport: { width: 320, height: 844 } });
+    await largeText.goto(BASE_URL, { waitUntil: 'networkidle' });
+    await largeText.addStyleTag({ content: 'html { font-size: 32px; }' });
+    check(await largeText.locator('.tessella-toolbar').evaluate((toolbar) =>
+      toolbar.scrollWidth <= toolbar.clientWidth && toolbar.scrollHeight <= toolbar.clientHeight
+    ), 'toolbar does not clip at increased text size');
+    await largeText.getByRole('button', { name: 'Controls', exact: true }).click();
+    check(await largeText.getByRole('dialog', { name: 'Controls' }).evaluate((element) =>
+      element.scrollWidth <= element.clientWidth && element.scrollHeight > element.clientHeight
+    ), 'drawer remains scrollable without horizontal overflow at increased text size');
+    for (const name of ['Randomize Pattern & Colors', 'Reset View', 'Export Image', 'Copy Link']) {
+      check(await largeText.getByRole('dialog', { name: 'Controls' }).getByRole('button', { name }).evaluate(
+        (button) => button.scrollWidth <= button.clientWidth && button.scrollHeight <= button.clientHeight
+      ), `${name} fits the narrower drawer at increased text size`);
+    }
+    await largeText.close();
     await mobile.close();
 
     const highDpi = await browser.newPage({ viewport: { width: 1400, height: 900 }, deviceScaleFactor: 2 });
@@ -620,7 +765,7 @@ async function main() {
 
   } finally {
     if (browser) await browser.close();
-    if (server.exitCode === null && server.signalCode === null) {
+    if (server && server.exitCode === null && server.signalCode === null) {
       server.kill('SIGTERM');
       await new Promise((resolve) => server.once('exit', resolve));
     }

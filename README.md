@@ -42,6 +42,9 @@ Highlights:
 - Shareable links that preserve the view and pattern controls
 - Installable PWA
 
+On phones, tap **Controls** to open the pattern and appearance drawer. Close it
+to return to the full-width canvas; tap **Status** to show rendering details.
+
 ### Sharing a view
 
 The address bar updates as you change the tiling. Use **Copy Link** in Export & Share
@@ -74,6 +77,9 @@ npm run --silent inspect -- --tiling square # inspect a bounded sample as JSON
 npm run check      # TypeScript
 npm run build      # production build
 ```
+
+If a local Vite server is already running for this project, the browser suite
+can reuse it with `E2E_BASE_URL=http://localhost:5000/ npm run test:e2e`.
 
 ### Adding a new tiling
 
