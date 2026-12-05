@@ -1,4 +1,4 @@
-# Geometric Tiling Visualizer
+# Tessella — Architecture Notes
 
 ## Overview
 
@@ -244,8 +244,3 @@ Use browser DevTools Performance tab to measure:
 
 Target: Maintain 60fps (16.67ms frame budget) with 1000+ visible tiles.
 
-## User Preferences
-
-```
-Preferred communication style: Simple, everyday language.
-```

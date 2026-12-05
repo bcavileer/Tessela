@@ -7,7 +7,7 @@ import { PWAInstallPrompt } from '@/components/pwa-install-prompt';
 import { TilingState, TilingType, CanvasState } from '@/types/tiling';
 import { Button } from '@/components/ui/button';
 import { Grid3X3, HelpCircle, Settings, MousePointer, Maximize, Menu, X } from 'lucide-react';
-import tessellationBg from '@assets/tessela_header-min_1751503903193.png';
+import tessellationBg from '@assets/tessela_header.webp';
 import tessellaLogo from '@assets/android-icon-96x96.png';
 import { getTiling } from '@/lib/tilings';
 
