@@ -75,7 +75,7 @@ export default {
       return error('Settings exceed the rendering budget', 400);
     }
 
-    const cache = await caches.open('tessela-wallpaper');
+    const cache = await caches.open('tessella-wallpaper');
     const cached = await cache.match(request);
     if (cached) return cached;
 

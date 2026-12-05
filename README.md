@@ -133,3 +133,7 @@ To build for a sub-path host manually:
 BASE_PATH=/Tessela/ npm run build   # output in dist/public
 ```
 
+The project name is **Tessella**. The `/Tessela/` base path currently matches
+the GitHub repository's spelling; change it only when the repository or Pages
+hosting changes.
+

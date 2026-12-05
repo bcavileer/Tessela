@@ -7,7 +7,7 @@ import { chromium } from 'playwright';
 
 const port = process.env.WORKER_PORT || '8797';
 const base = `http://127.0.0.1:${port}`;
-const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tessela-worker-test-'));
+const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tessella-worker-test-'));
 const worker = spawn(process.execPath, ['node_modules/wrangler/bin/wrangler.js', 'dev', '--local', '--ip', '127.0.0.1', '--port', port, '--persist-to', stateDir], {
   env: { ...process.env, WRANGLER_SEND_METRICS: 'false' },
   stdio: ['ignore', 'pipe', 'pipe'],
