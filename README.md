@@ -44,7 +44,7 @@ Highlights:
 
 ### Sharing a view
 
-The address bar updates as you change the tiling. Use **Copy Link** in Actions
+The address bar updates as you change the tiling. Use **Copy Link** in Export & Share
 or copy the address directly. Links include the selected tiling, view (including
 pan), appearance and pattern settings; the visible area can differ with the
 recipient's window size. Browser back and forward restore link settings.

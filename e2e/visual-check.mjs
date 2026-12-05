@@ -81,6 +81,8 @@ async function canvasStats(page) {
 }
 
 async function selectPattern(page, name) {
+  const picker = page.getByRole('button', { name: /^Pattern:/ });
+  if (await picker.getAttribute('aria-expanded') === 'false') await picker.click();
   await page.getByRole('button', { name: new RegExp(`^${name}`, 'i') }).first().click();
   await page.waitForTimeout(900);
 }
@@ -202,14 +204,24 @@ async function main() {
     await page.evaluate(() => {
       delete document.querySelector('.tessella-canvas-wrapper').requestFullscreen;
     });
-    await page.getByRole('button', { name: 'View Controls' }).click();
+    await page.getByRole('button', { name: 'View', exact: true }).click();
     await page.getByRole('slider', { name: 'Zoom Level' }).waitFor({ state: 'hidden' });
     check(!(await page.getByRole('slider', { name: 'Zoom Level' }).isVisible()), 'view controls can be collapsed');
-    await page.getByRole('button', { name: 'View Controls' }).click();
+    await page.getByRole('button', { name: 'View', exact: true }).click();
     check(await page.getByRole('slider', { name: 'Zoom Level' }).isVisible(), 'view controls can be reopened');
+    const sectionNames = await page.locator('aside').getByRole('button').allTextContents();
+    const sectionPositions = ['Appearance', 'View', 'Advanced Geometry', 'Export & Share']
+      .map((name) => sectionNames.findIndex((text) => text.trim() === name));
+    check(sectionPositions.every((position, index) => position >= 0 &&
+      (index === 0 || position > sectionPositions[index - 1])), 'sidebar follows appearance, view, advanced, export order');
 
     console.log('Shareable links:');
     await selectPattern(page, 'Square Tiling');
+    check(await page.getByRole('button', { name: /^Pattern: Square Tiling/ }).getAttribute('aria-expanded') === 'false',
+      'pattern picker closes after selection');
+    check(await page.getByRole('button', { name: /^Pattern: Square Tiling/ }).evaluate((button) => document.activeElement === button),
+      'pattern picker receives focus after selection');
+    check(!(await page.getByRole('heading', { name: 'Pattern Options' }).isVisible()), 'patterns without options have no empty options section');
     await page.waitForFunction(() => new URLSearchParams(location.search).get('tiling') === 'square');
     check(true, 'changing a control updates the address bar');
     await page.goto(`${BASE_URL}?tiling=hexagonal&hexOrientation=flat&zoom=1.5&panX=42&panY=-17&colorScheme=sunset&other=keep`, { waitUntil: 'networkidle' });
@@ -250,6 +262,7 @@ async function main() {
 
     console.log('Controls and export:');
     await selectPattern(page, 'Hexagonal Tiling');
+    check(await page.getByRole('heading', { name: 'Pattern Options' }).isVisible(), 'pattern options appear for adjustable patterns');
     const zoom = page.getByRole('slider', { name: 'Zoom Level' });
     await zoom.focus();
     await page.keyboard.press('ArrowRight');
@@ -295,7 +308,7 @@ async function main() {
       const p = new URLSearchParams(location.search);
       return { zoom: p.get('zoom'), panX: p.get('panX'), panY: p.get('panY') };
     });
-    await page.getByRole('button', { name: 'Randomize' }).click();
+    await page.getByRole('button', { name: 'Randomize Pattern & Colors' }).click();
     check((await page.getByRole('combobox', { name: 'Color Scheme' }).innerText()) !== 'Sunset', 'Randomize changes the color scheme');
     check((await page.getByRole('combobox', { name: 'Hexagon Orientation' }).innerText()).includes('Pointy'), 'Randomize changes the current pattern setting');
     await page.waitForTimeout(400);
@@ -512,6 +525,9 @@ async function main() {
     await mobile.goto(BASE_URL, { waitUntil: 'networkidle' });
     await mobile.waitForTimeout(800);
     check(await canvasFitsContainer(mobile), 'high-DPI canvas backing size matches the initial viewport');
+    check(await mobile.getByRole('button', { name: 'Randomize Pattern & Colors' }).evaluate(
+      (button) => button.scrollWidth <= button.clientWidth
+    ), 'randomize button text fits the mobile sidebar');
     await mobile.getByTitle('Hide Sidebar').click();
     await mobile.waitForTimeout(600);
     await mobile.getByRole('button', { name: 'About this tiling' }).click();

@@ -2,7 +2,6 @@ import { TilingState, PatternParameters } from '@/types/tiling';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { getTiling, ParamControl } from '@/lib/tilings';
 
 interface PatternControlsProps {
@@ -13,6 +12,8 @@ interface PatternControlsProps {
 export function PatternControls({ tilingState, onStateChange }: PatternControlsProps) {
   const { currentTiling, patternParams = {} } = tilingState;
   const entry = getTiling(currentTiling);
+
+  if (entry.controls.length === 0) return null;
 
   const updatePatternParams = (updates: Partial<PatternParameters>) => {
     onStateChange({
@@ -67,23 +68,11 @@ export function PatternControls({ tilingState, onStateChange }: PatternControlsP
   };
 
   return (
-    <div className="p-3 border-b border-gray-100">
-      <Accordion type="single" collapsible defaultValue="pattern-properties" className="w-full">
-        <AccordionItem value="pattern-properties" className="border border-gray-200 rounded-lg">
-          <AccordionTrigger className="px-3 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:no-underline">
-            Pattern Properties
-          </AccordionTrigger>
-          <AccordionContent className="px-3 pb-3">
-            {entry.controls.length > 0 ? (
-              <div className="space-y-4">{entry.controls.map(renderControl)}</div>
-            ) : (
-              <div className="text-sm text-gray-500 italic">
-                {entry.name} has no adjustable parameters
-              </div>
-            )}
-          </AccordionContent>
-        </AccordionItem>
-      </Accordion>
+    <div className="px-3 pb-1">
+      <div className="border border-gray-200 rounded-lg px-3 py-3">
+        <h3 className="text-sm font-medium text-gray-700 mb-3">Pattern Options</h3>
+        <div className="space-y-4">{entry.controls.map(renderControl)}</div>
+      </div>
     </div>
   );
 }
