@@ -51,8 +51,8 @@ export function generateGeometry(
     : computeWorldBounds(viewWidth, viewHeight, padX, padY, options.zoomLevel, options.panX, options.panY, theta);
   let generationBounds = bounds;
   if (type === 'penrose' && options.patternParams?.penroseType !== 'P1') {
-    // P2/P3 seed their subdivision from the bounds, so buffer changes must not
-    // change the seed when animation is enabled or a current frame is exported.
+    // Keep the area-based detail adjustment consistent when changing buffers
+    // for animation or exporting a current frame.
     const buffered = computeWorldBounds(viewWidth, viewHeight, viewWidth * 0.75, viewHeight * 0.75,
       options.zoomLevel, options.panX, options.panY, options.rotation * Math.PI / 180);
     const rotating = computeRotationBounds(viewWidth, viewHeight, 0, 0,

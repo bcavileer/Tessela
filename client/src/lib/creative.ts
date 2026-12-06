@@ -101,8 +101,9 @@ export function normalizeMotionSettings(motion: MotionSettings | LegacyMotionSet
 }
 
 export function positionHash(p: Point): number {
-  const qx = Math.round(p.x * 2);
-  const qy = Math.round(p.y * 2);
+  // Normalize subdivision noise before rounding at half-unit hash boundaries.
+  const qx = Math.round(Math.round(p.x * 1e4) / 1e4 * 2);
+  const qy = Math.round(Math.round(p.y * 1e4) / 1e4 * 2);
   let h = (Math.imul(qx, 73856093) ^ Math.imul(qy, 19349663)) >>> 0;
   h = Math.imul(h ^ (h >>> 13), 0x5bd1e995) >>> 0;
   return (h ^ (h >>> 15)) >>> 0;

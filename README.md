@@ -67,9 +67,9 @@ paused, including when reduced motion is enabled; pressing Play is an explicit
 opt-in. Playback suspends while the page is hidden and resumes without a jump
 only if it was playing before.
 
-Penrose P2/P3 regeneration depends on the view bounds, so panning or resizing
-can change the generated patch; the color offsets remain stable for tiles
-whose positions are unchanged.
+Penrose P2/P3 use a stable world-space patch while panning and resizing at the
+same effective detail. Very large views can reduce detail to limit generation
+work, changing the patch.
 
 Playback caches geometry and uses one viewport-sized buffer, not a full set of
 pre-rendered frames. It targets up to 30 frames per second, falling back to

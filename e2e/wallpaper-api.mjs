@@ -196,6 +196,26 @@ try {
     const text = await response.text();
     check(response.ok && text.includes('<polygon ') && !text.includes('<image '), `${tiling} produces vector tiles`);
   }
+  for (const [index, variant] of ['P2', 'P3'].entries()) {
+    const url = `/wallpaper?format=svg&width=600&height=400&tiling=penrose&penroseType=${variant}&tileSize=55`;
+    const first = await request(url, `192.0.2.${100 + index}`);
+    const second = await request(`${url}&panX=-100`, `192.0.2.${100 + index}`);
+    const comparison = await page.evaluate(({ a, b }) => {
+      const tiles = (svg) => [...new DOMParser().parseFromString(svg, 'image/svg+xml').querySelectorAll('polygon')]
+        .map((polygon) => {
+          const points = polygon.getAttribute('points').split(' ').map((point) => point.split(',').map(Number));
+          if (!points.every(([x, y]) => x > 110 && x < 590 && y > 10 && y < 390)) return null;
+          return `${polygon.getAttribute('fill')}:${points.map(([x, y]) =>
+            `${Math.round(x * 1e4)},${Math.round(y * 1e4)}`).sort().join(';')}`;
+        }).filter(Boolean).sort();
+      const firstTiles = tiles(a);
+      const secondTiles = tiles(b);
+      return { count: firstTiles.length, secondCount: secondTiles.length,
+        matches: JSON.stringify(firstTiles) === JSON.stringify(secondTiles) };
+    }, { a: await first.text(), b: await second.text() });
+    check(first.ok && second.ok && comparison.count > 20 && comparison.matches,
+      `${variant} Worker SVG retains overlapping tile geometry and colors when panned (${comparison.count}/${comparison.secondCount} tiles)`);
+  }
   const detailed = await request('/wallpaper?tiling=penrose&penroseType=P1&iterations=7&width=3840&height=2160&format=jpeg', '192.0.2.6');
   const detailedBytes = Buffer.from(await detailed.arrayBuffer());
   const detailedSize = await page.evaluate(async (data) => {

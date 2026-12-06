@@ -1,5 +1,5 @@
 import { PatternParameters, Point, Tile } from '@/types/tiling';
-import { Bounds, bbox, boundsIntersect, makeTile } from './geometry';
+import { Bounds, bbox, boundsIntersect, expandBounds, makeTile } from './geometry';
 import { TilingEntry } from './types';
 import { generateP1 } from './penrose-p1';
 
@@ -127,18 +127,18 @@ export function mergeHalves(tris: Tri[], epsilon: number): Tile[] {
 }
 
 /** Initial wheel of 10 acute half tiles around the origin. */
-export function initialWheel(radius: number, variant: 'P2' | 'P3'): Tri[] {
+export function initialWheel(radius: number, variant: 'P2' | 'P3', rotation = 0): Tri[] {
   const tris: Tri[] = [];
   if (variant === 'P3') {
     // Decagon wheel of thin-rhombus halves (apex at origin, base outward).
     for (let i = 0; i < 10; i++) {
       let b: Point = {
-        x: radius * Math.cos(((2 * i - 1) * Math.PI) / 10),
-        y: radius * Math.sin(((2 * i - 1) * Math.PI) / 10),
+        x: radius * Math.cos(((2 * i - 1) * Math.PI) / 10 + rotation),
+        y: radius * Math.sin(((2 * i - 1) * Math.PI) / 10 + rotation),
       };
       let c: Point = {
-        x: radius * Math.cos(((2 * i + 1) * Math.PI) / 10),
-        y: radius * Math.sin(((2 * i + 1) * Math.PI) / 10),
+        x: radius * Math.cos(((2 * i + 1) * Math.PI) / 10 + rotation),
+        y: radius * Math.sin(((2 * i + 1) * Math.PI) / 10 + rotation),
       };
       if (i % 2 === 0) [b, c] = [c, b];
       tris.push({ type: 0, a: { x: 0, y: 0 }, b, c });
@@ -147,7 +147,7 @@ export function initialWheel(radius: number, variant: 'P2' | 'P3'): Tri[] {
     // "Sun": five kites with their 72° corners meeting at the origin.
     // P2 half tiles carry the apex as the 2nd vertex.
     for (let k = 0; k < 5; k++) {
-      const axis = (2 * Math.PI * k) / 5;
+      const axis = (2 * Math.PI * k) / 5 + rotation;
       const b: Point = {
         x: radius * Math.cos(axis),
         y: radius * Math.sin(axis),
@@ -188,25 +188,30 @@ export function generatePenroseHalves(
   const minEdge = Math.sqrt(area / MAX_TILE_BUDGET);
   edge = Math.max(edge, minEdge);
 
-  // The wheel must cover the bounds from the origin.
+  // Retain both halves of tiles crossing the requested bounds.
+  const paddedBounds = expandBounds(bounds, 3 * edge);
+  // Wheels two levels apart nest after a 36° rotation. Fix the final scale
+  // and alternate their orientation so larger wheels extend the same patch.
   const coverRadius = Math.max(
-    Math.hypot(bounds.minX, bounds.minY),
-    Math.hypot(bounds.maxX, bounds.minY),
-    Math.hypot(bounds.minX, bounds.maxY),
-    Math.hypot(bounds.maxX, bounds.maxY)
+    Math.hypot(paddedBounds.minX, paddedBounds.minY),
+    Math.hypot(paddedBounds.maxX, paddedBounds.minY),
+    Math.hypot(paddedBounds.minX, paddedBounds.maxY),
+    Math.hypot(paddedBounds.maxX, paddedBounds.maxY)
   );
-  const radius = coverRadius / 0.9;
-  const steps = Math.max(
+  let steps = Math.max(
     1,
-    Math.ceil(Math.log(radius / edge) / Math.log(PHI))
+    Math.ceil(Math.log(coverRadius / (0.9 * edge)) / Math.log(PHI))
   );
+  if (steps % 2 === 0) steps++;
+  const radius = edge * Math.pow(PHI, steps);
+  const rotation = steps % 4 === 1 ? Math.PI / 5 : 0;
 
-  let tris = initialWheel(radius, variant);
+  let tris = initialWheel(radius, variant, rotation);
   const subdivide = variant === 'P3' ? subdivideP3 : subdivideP2;
   for (let i = 0; i < steps; i++) {
-    tris = prune(subdivide(tris), bounds);
+    tris = prune(subdivide(tris), paddedBounds);
   }
-  return { tris, edge: radius / Math.pow(PHI, steps) };
+  return { tris, edge };
 }
 
 function generate(
@@ -219,7 +224,8 @@ function generate(
   }
   const variant = params.penroseType === 'P2' ? 'P2' : 'P3';
   const { tris, edge } = generatePenroseHalves(bounds, tileSize, params, variant);
-  return mergeHalves(tris, edge / 100);
+  return mergeHalves(tris, edge / 100)
+    .filter((tile) => boundsIntersect(bbox(tile.vertices), bounds));
 }
 
 export const penroseTiling: TilingEntry = {

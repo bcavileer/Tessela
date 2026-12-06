@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_MOTION, DEFAULT_PALETTE } from '@/lib/creative';
+import { generateScene, sceneTileColor } from '@/lib/tiling-algorithms';
+import { INITIAL_STATE } from '@/lib/permalink';
+import { Tile } from '@/types/tiling';
 import { Bounds } from '../geometry';
 import { polygonArea, pointInPolygon } from '../geometry';
 import {
@@ -98,6 +102,20 @@ describe('Penrose substitution rules', () => {
 const BOUNDS: Bounds = { minX: -300, minY: -300, maxX: 300, maxY: 300 };
 const CORE: Bounds = { minX: -200, minY: -200, maxX: 200, maxY: 200 };
 
+function tileKey(tile: Tile): string {
+  const vertices = tile.vertices
+    .map(({ x, y }) => `${Math.round(x * 1e4)},${Math.round(y * 1e4)}`)
+    .sort()
+    .join(';');
+  return `${tile.colorIndex}:${vertices}`;
+}
+
+function interiorTiles(tiles: Tile[], bounds: Bounds): Tile[] {
+  return tiles.filter((tile) => tile.vertices.every(({ x, y }) =>
+    x > bounds.minX && x < bounds.maxX && y > bounds.minY && y < bounds.maxY
+  ));
+}
+
 describe('Penrose tilings', () => {
   for (const variant of ['P3', 'P2'] as const) {
     it(`${variant} covers the plane without gaps or overlaps`, () => {
@@ -117,11 +135,92 @@ describe('Penrose tilings', () => {
         `${variant} overlaps e.g. ${JSON.stringify(coverage.overlaps[0])}`
       ).toHaveLength(0);
     });
+
+    it(`${variant} retains the same tiles when the view changes or a larger wheel is needed`, () => {
+      const params = { penroseType: variant, iterations: 4 };
+      const boundsList: Bounds[] = [
+        { minX: -1000, minY: -400, maxX: 1000, maxY: 400 },
+        { minX: -1400, minY: -400, maxX: 1400, maxY: 400 },
+        { minX: -3800, minY: -400, maxX: 3800, maxY: 400 },
+        { minX: -990, minY: -400, maxX: 1010, maxY: 400 },
+      ];
+      const core = { minX: -900, minY: -300, maxX: 900, maxY: 300 };
+      const keys = boundsList.map((bounds) =>
+        interiorTiles(penroseTiling.generate(bounds, 55, params), core).map(tileKey).sort()
+      );
+      expect(keys[0].length).toBeGreaterThan(50);
+      expect(keys[1]).toEqual(keys[0]);
+      expect(keys[2]).toEqual(keys[0]);
+      expect(keys[3]).toEqual(keys[0]);
+
+      const options = {
+        ...INITIAL_STATE,
+        colorScheme: 'custom' as const,
+        customPalette: { ...DEFAULT_PALETTE, mapping: 'tile' as const },
+        motion: { ...DEFAULT_MOTION, colors: 'staggered' as const, colorPhase: 0.3 },
+      };
+      const colored = (bounds: Bounds) =>
+        interiorTiles(penroseTiling.generate(bounds, 55, params), core)
+          .map((tile) => `${tileKey(tile)}:${sceneTileColor(options, tile)}`).sort();
+      expect(colored(boundsList[1])).toEqual(colored(boundsList[0]));
+      expect(colored(boundsList[2])).toEqual(colored(boundsList[0]));
+
+      for (const origin of [100000, 999999000, -1000000000]) {
+        const far = { minX: origin, minY: origin, maxX: origin + 800, maxY: origin + 600 };
+        const shifted = { ...far, minX: far.minX + 10, maxX: far.maxX + 10 };
+        const farCore = { minX: origin + 100, minY: origin + 100, maxX: origin + 700, maxY: origin + 500 };
+        const firstTiles = penroseTiling.generate(far, 55, params);
+        const first = interiorTiles(firstTiles, farCore).map(tileKey).sort();
+        const second = interiorTiles(penroseTiling.generate(shifted, 55, params), farCore).map(tileKey).sort();
+        expect(first.length).toBeGreaterThan(20);
+        expect(second).toEqual(first);
+        expect(firstTiles.every((tile) => tile.vertices.length === 4)).toBe(true);
+      }
+    });
+
+    it(`${variant} retains tile colors after buffer regeneration`, () => {
+      const options = {
+        ...INITIAL_STATE,
+        colorScheme: 'custom' as const,
+        customPalette: { ...DEFAULT_PALETTE, mapping: 'tile' as const },
+        motion: { ...DEFAULT_MOTION, colors: 'staggered' as const, colorPhase: 0.3 },
+        patternParams: { penroseType: variant, iterations: 4 },
+      };
+      const core = { minX: 610, minY: 0, maxX: 800, maxY: 600 };
+      const colors = (panX: number) => generateScene(
+        'penrose', { ...options, panX }, 800, 600, 600, 450
+      ).filter(({ tile }) => interiorTiles([tile], core).length)
+        .map(({ tile, color }) => `${tileKey(tile)}:${color}`)
+        .sort();
+      const original = colors(0);
+      expect(original.length).toBeGreaterThan(10);
+      expect(colors(-610)).toEqual(original);
+      expect(colors(0)).toEqual(original);
+    });
+
+    it(`${variant} retains visible tiles and colors across zoom, rotation and resize`, () => {
+      const options = {
+        ...INITIAL_STATE,
+        colorScheme: 'custom' as const,
+        customPalette: { ...DEFAULT_PALETTE, mapping: 'tile' as const },
+        patternParams: { penroseType: variant, iterations: 4 },
+      };
+      const core = { minX: 250, minY: 200, maxX: 450, maxY: 350 };
+      const colors = (zoomLevel: number, rotation: number, width: number, height: number) =>
+        generateScene('penrose', { ...options, zoomLevel, rotation }, width, height)
+          .filter(({ tile }) => interiorTiles([tile], core).length)
+          .map(({ tile, color }) => `${tileKey(tile)}:${color}`).sort();
+      const original = colors(1, 0, 800, 600);
+      expect(original.length).toBeGreaterThan(3);
+      expect(colors(1.5, 0, 800, 600)).toEqual(original);
+      expect(colors(1, 45, 800, 600)).toEqual(original);
+      expect(colors(1, 0, 900, 700)).toEqual(original);
+    });
   }
 
   it('P3 merges halves into rhombi (thin 36/144, thick 72/108)', () => {
     const { tris, edge } = generatePenroseHalves(BOUNDS, 40, { iterations: 4 }, 'P3');
-    const tiles = mergeHalves(tris, edge / 100);
+    const tiles = interiorTiles(mergeHalves(tris, edge / 100), BOUNDS);
     const quads = tiles.filter((t) => t.vertices.length === 4);
     expect(quads.length / tiles.length).toBeGreaterThan(0.95);
     for (const q of quads.slice(0, 500)) {
@@ -134,7 +233,7 @@ describe('Penrose tilings', () => {
 
   it('P2 merges halves into kites and darts', () => {
     const { tris, edge } = generatePenroseHalves(BOUNDS, 40, { iterations: 4, penroseType: 'P2' }, 'P2');
-    const tiles = mergeHalves(tris, edge / 100);
+    const tiles = interiorTiles(mergeHalves(tris, edge / 100), BOUNDS);
     const quads = tiles.filter((t) => t.vertices.length === 4);
     expect(quads.length / tiles.length).toBeGreaterThan(0.95);
     for (const q of quads.slice(0, 500)) {

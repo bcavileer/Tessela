@@ -528,6 +528,50 @@ async function main() {
       `canvas still filled after far pan (${Math.round(panStats.coloredFraction * 100)}%)`
     );
 
+    console.log('Penrose tiles remain stable across buffer regeneration:');
+    const stablePan = await browser.newPage({ viewport: { width: 1100, height: 740 } });
+    stablePan.on('pageerror', (e) => pageErrors.push(e.message));
+    for (const variant of ['P2', 'P3']) {
+      await stablePan.goto(`${BASE_URL}?tiling=penrose&penroseType=${variant}&iterations=4&zoom=1`, { waitUntil: 'networkidle' });
+      await stablePan.waitForTimeout(500);
+      const target = stablePan.locator('canvas');
+      const bounds = await target.boundingBox();
+      const delta = Math.floor(bounds.width * 0.8);
+      const previous = await target.evaluate((element) => element.toDataURL());
+      const startX = bounds.x + bounds.width - 10;
+      const startY = bounds.y + bounds.height / 2;
+      await stablePan.mouse.move(startX, startY);
+      await stablePan.mouse.down();
+      await stablePan.mouse.move(startX - delta, startY, { steps: 8 });
+      await stablePan.mouse.up();
+      await stablePan.waitForTimeout(500);
+      const match = await target.evaluate(async (element, { previous, delta }) => {
+        const image = new Image();
+        image.src = previous;
+        await image.decode();
+        const reference = document.createElement('canvas');
+        reference.width = image.width;
+        reference.height = image.height;
+        const context = reference.getContext('2d');
+        context.drawImage(image, 0, 0);
+        const before = context.getImageData(0, 0, image.width, image.height).data;
+        const after = element.getContext('2d').getImageData(0, 0, element.width, element.height).data;
+        const shift = Math.round(delta * element.width / element.getBoundingClientRect().width);
+        let matches = 0, total = 0;
+        for (let y = 10; y < image.height - 10; y += 17) {
+          for (let x = shift + 10; x < image.width - 10; x += 17) {
+            const oldIndex = (y * image.width + x) * 4;
+            const newIndex = (y * image.width + x - shift) * 4;
+            if ([0, 1, 2].every((i) => Math.abs(before[oldIndex + i] - after[newIndex + i]) <= 8)) matches++;
+            total++;
+          }
+        }
+        return total ? matches / total : 0;
+      }, { previous, delta });
+      check(match > 0.97, `${variant} retains the overlapping view after a large pan (${Math.round(match * 100)}% sampled pixels)`);
+    }
+    await stablePan.close();
+
     console.log('Deep zoom-out still fills the viewport:');
     const zoomSlider = page.getByRole('slider').nth(0);
     await zoomSlider.focus();
