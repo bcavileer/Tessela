@@ -132,9 +132,9 @@ open the project in a VS Code dev container:
    not officially supported by VS Code.
 2. Open this folder in VS Code and select **Dev Containers: Reopen in Container**
    from the Command Palette. The first setup installs npm packages and
-   Playwright Chromium with its Linux dependencies, then installs Lean 4.36.0
-   and builds the isolated Mathlib proofs project in parallel. The initial
-   Lean build can take several minutes.
+   Playwright Chromium with its Linux dependencies, then installs Lean 4.36.0,
+   downloads prebuilt Mathlib and builds the isolated proofs project in
+   parallel.
 3. Use the commands above in the container terminal. The browser and Worker
    tests need no separate browser installation. Run `npm run dev` for the
    website, or `npx wrangler dev --local` for the Worker; VS Code forwards

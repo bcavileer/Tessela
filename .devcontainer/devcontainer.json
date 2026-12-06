@@ -10,7 +10,7 @@
   ],
   "postCreateCommand": {
     "app": "sudo chown node node_modules && npm ci && npx playwright install --with-deps chromium",
-    "lean": "curl --fail --location --silent --show-error https://elan.lean-lang.org/elan-init.sh --output /tmp/elan-init.sh && sh /tmp/elan-init.sh -y --default-toolchain leanprover/lean4:v4.36.0 && rm /tmp/elan-init.sh && \"$HOME/.elan/bin/lean\" --version && cd proofs && lake build"
+    "lean": "curl --fail --location --silent --show-error https://elan.lean-lang.org/elan-init.sh --output /tmp/elan-init.sh && sh /tmp/elan-init.sh -y --default-toolchain leanprover/lean4:v4.36.0 && rm /tmp/elan-init.sh && \"$HOME/.elan/bin/lean\" --version && cd proofs && sh get-mathlib-cache.sh && lake build"
   },
   "waitFor": "postCreateCommand",
   "forwardPorts": [5000, 8787],

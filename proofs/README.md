@@ -28,6 +28,7 @@ subdivision branch, matching rules, or coverage of the plane.
 From this directory, run:
 
 ```sh
+sh get-mathlib-cache.sh   # download prebuilt Mathlib; re-run after adding a Mathlib import
 lake build                # everything
 lake build TessellaExact  # only the Mathlib-free library
 ```
