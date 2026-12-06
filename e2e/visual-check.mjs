@@ -768,13 +768,33 @@ async function main() {
     check(await separatePhases.jsonValue(), 'rotation and color phases can be adjusted independently');
     await creative.close();
     const denseAnimation = await browser.newPage({ viewport: { width: 1100, height: 740 } });
+    await denseAnimation.addInitScript(() => {
+      const fillRect = CanvasRenderingContext2D.prototype.fillRect;
+      CanvasRenderingContext2D.prototype.fillRect = function (...args) {
+        if (window.slowAnimationTest) {
+          const end = performance.now() + 60;
+          while (performance.now() < end) {}
+          window.slowAnimationFrames = (window.slowAnimationFrames || 0) + 1;
+        }
+        return fillRect.apply(this, args);
+      };
+    });
     await denseAnimation.goto(`${BASE_URL}?tiling=penrose&penroseType=P3&iterations=7`, { waitUntil: 'networkidle' });
     await denseAnimation.getByRole('button', { name: 'Animation', exact: true }).click();
     await denseAnimation.getByRole('checkbox', { name: 'Rotate pattern' }).check();
+    const denseBefore = await denseAnimation.locator('canvas').evaluate((canvas) => canvas.toDataURL());
+    await denseAnimation.evaluate(() => { window.slowAnimationTest = true; });
     await denseAnimation.getByRole('button', { name: 'Play animation' }).click();
-    await denseAnimation.getByText('Animation paused', { exact: true }).waitFor();
-    check(await denseAnimation.getByText('Animation paused', { exact: true }).isVisible() &&
-      await denseAnimation.getByRole('button', { name: 'Play animation' }).isVisible(), 'dense animation stops with a visible resource warning');
+    await denseAnimation.waitForFunction(() => window.slowAnimationFrames >= 8, null, { timeout: 30000 });
+    const denseAfter = await denseAnimation.locator('canvas').evaluate((canvas) => canvas.toDataURL());
+    check(denseBefore !== denseAfter &&
+      await denseAnimation.getByRole('button', { name: 'Pause animation' }).isVisible() &&
+      await denseAnimation.getByText('Animation paused', { exact: true }).count() === 0,
+    'dense animation keeps playing through slow frames without a warning');
+    await denseAnimation.evaluate(() => { window.slowAnimationTest = false; });
+    await denseAnimation.getByRole('button', { name: 'Pause animation' }).click({ timeout: 10000 });
+    check(await denseAnimation.getByRole('button', { name: 'Play animation' }).isVisible(),
+      'dense animation can still be paused by the user');
     await denseAnimation.close();
 
     console.log('Mobile and high-DPI layout:');

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useCanvas } from '@/hooks/use-canvas';
 import { renderRotation, SceneGeometry, TilingRenderer } from '@/lib/tiling-algorithms';
-import { advanceAnimationPhases, nextAnimationFrameDeadline } from '@/lib/creative';
+import { advanceAnimationPhases, animationFrameInterval, nextAnimationFrameDeadline } from '@/lib/creative';
 import { AnimationPhases, TilingState, CanvasState } from '@/types/tiling';
 import { Button } from '@/components/ui/button';
 import { ZoomIn, ZoomOut, Maximize, Minimize } from 'lucide-react';
@@ -277,10 +277,8 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange, 
     let previousTime: number | null = null;
     let nextDraw: number | null = null;
     let frameInterval = 1000 / 30;
-    let slowFrames = 0;
-    let heavyFrames = 0;
     let lastPhaseUpdate = 0;
-    let lastStatsUpdate = 0;
+    let lastStatsUpdate: number | null = null;
     let frameCount = 0;
     let renderer: TilingRenderer | undefined;
     let scene: SceneGeometry[] | undefined;
@@ -300,18 +298,6 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange, 
       const options = { ...tilingState, motion: { ...tilingState.motion, ...phases } };
       try {
         if (!renderer) {
-          const padX = size.width * bufferPadRatio;
-          const padY = size.height * bufferPadRatio;
-          const area = options.motion.rotate
-            ? 4 * (Math.hypot(size.width / 2 + padX, size.height / 2 + padY) / options.zoomLevel) ** 2
-            : ((size.width + 2 * padX) * (size.height + 2 * padY)) / options.zoomLevel ** 2;
-          const detail = options.currentTiling === 'penrose'
-            ? 2.5 * Math.pow((1 + Math.sqrt(5)) / 2, 2 * ((options.patternParams.iterations ?? 4) - 4))
-            : options.currentTiling === 'ammann-beenker' ? 3 : 2;
-          if (area / options.tileSize ** 2 * detail > 12000) {
-            onAnimationError('This view is too detailed to animate safely. Zoom in, increase tile size, or lower pattern detail.');
-            return;
-          }
           const ctx = initOffscreenCanvas();
           const offscreen = offscreenCanvasRef.current;
           const canvas = canvasRef.current;
@@ -320,15 +306,15 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange, 
             (offscreen.width - canvas.width) / (2 * size.ratio),
             (offscreen.height - canvas.height) / (2 * size.ratio));
           scene = renderer.prepareGeometry(options.currentTiling, options);
-          if (scene.length > 12000) {
-            onAnimationError('This view contains too many tiles to animate safely. Zoom in, increase tile size, or lower pattern detail.');
-            return;
-          }
         }
         if (!scene) throw new Error('The animation geometry is unavailable.');
+        const frameStart = performance.now();
         const result = renderer.renderGeometry(scene, options);
         lastPanState.current = { panX: options.panX, panY: options.panY, zoomLevel: options.zoomLevel };
         if (!blitToScreen()) throw new Error('The animation frame could not be displayed.');
+        const interval = animationFrameInterval(frameInterval, performance.now() - frameStart);
+        if (interval > frameInterval) nextDraw = Math.max(nextDraw, time + interval);
+        frameInterval = interval;
         animationPhaseRef.current = phases;
         if (time - lastPhaseUpdate >= 250) {
           onAnimationPhase(phases);
@@ -336,23 +322,15 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange, 
         }
         frameCount++;
         if (isIdleTimeoutRef.current) clearTimeout(isIdleTimeoutRef.current);
+        if (lastStatsUpdate === null) lastStatsUpdate = time;
         if (time - lastStatsUpdate >= 1000) {
+          const fps = Math.round(frameCount * 1000 / (time - lastStatsUpdate));
           setCanvasState((prev) => ({
             ...prev, tileCount: result.tileCount, renderTime: result.renderTime,
-            fps: frameCount, width: canvasRef.current?.width || 0, height: canvasRef.current?.height || 0,
+            fps, width: canvasRef.current?.width || 0, height: canvasRef.current?.height || 0,
           }));
           frameCount = 0;
           lastStatsUpdate = time;
-        }
-        heavyFrames = result.renderTime > 25 ? heavyFrames + 1 : 0;
-        if (heavyFrames >= 3 && frameInterval < 50) {
-          frameInterval = 50;
-          nextDraw = time + frameInterval;
-        }
-        slowFrames = result.renderTime > 50 ? slowFrames + 1 : 0;
-        if (slowFrames >= 3) {
-          onAnimationError('Frames are taking too long to render. Zoom in, increase tile size, or lower pattern detail.');
-          return;
         }
       } catch (error) {
         onAnimationError(error instanceof Error ? error.message : 'Animation rendering failed.');
@@ -364,6 +342,8 @@ export function TilingCanvas({ tilingState, onStateChange, onCanvasStateChange, 
     const onVisibilityChange = () => {
       previousTime = null;
       nextDraw = null;
+      lastStatsUpdate = null;
+      frameCount = 0;
       if (document.hidden) cancelAnimationFrame(frame);
       else if (!disposed) frame = requestAnimationFrame(draw);
     };

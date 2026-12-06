@@ -72,11 +72,10 @@ same effective detail. Very large views can reduce detail to limit generation
 work, changing the patch.
 
 Playback caches geometry and uses one viewport-sized buffer, not a full set of
-pre-rendered frames. It targets up to 30 frames per second, falling back to
-20 when rendering is expensive. Dense scenes may
-be rejected by a conservative 12,000-tile estimate or actual tile limit;
-playback also pauses with a warning after three consecutive frames exceeding
-50 ms. Zoom in, increase tile size or reduce detail if that happens.
+pre-rendered frames. It targets up to 30 frames per second and reduces the
+frame rate when rendering is expensive, while keeping animation timing based on
+elapsed time. Very dense scenes can still make the interface less responsive;
+zoom in, increase tile size or reduce detail to make rendering cheaper.
 
 ### Sharing a view
 

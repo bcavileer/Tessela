@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { generateGeometry, getTileColor, renderRotation } from '@/lib/tiling-algorithms';
 import { ColorScheme, Tile } from '@/types/tiling';
-import { DEFAULT_MOTION, DEFAULT_PALETTE, advanceAnimationPhases, customTileColor, cycleTileColor, formatRotationTime, nextAnimationFrameDeadline, positionHash } from '@/lib/creative';
+import { DEFAULT_MOTION, DEFAULT_PALETTE, advanceAnimationPhases, animationFrameInterval, customTileColor, cycleTileColor, formatRotationTime, nextAnimationFrameDeadline, positionHash } from '@/lib/creative';
 import { INITIAL_STATE } from '@/lib/permalink';
 import { bbox, boundsIntersect } from '@/lib/tilings/geometry';
 
@@ -71,6 +71,17 @@ describe('tile colors', () => {
     }
     expect(nextAnimationFrameDeadline(200, 33, interval)).toBeCloseTo(200 + interval, 5);
     expect(nextAnimationFrameDeadline(216, 200 + interval, interval)).toBeNull();
+  });
+
+  it('slows for expensive frames and recovers when rendering becomes cheaper', () => {
+    const normal = 1000 / 30;
+    expect(animationFrameInterval(normal, 5)).toBe(normal);
+    const slow = animationFrameInterval(normal, 100);
+    expect(slow).toBe(150);
+    expect(animationFrameInterval(slow, 100)).toBe(slow);
+    let recovered = slow;
+    for (let i = 0; i < 10; i++) recovered = animationFrameInterval(recovered, 5);
+    expect(recovered).toBe(normal);
   });
 
   it('keeps animated geometry independent of rotation phase', () => {

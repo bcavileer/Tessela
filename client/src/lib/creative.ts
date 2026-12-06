@@ -38,6 +38,11 @@ export function nextAnimationFrameDeadline(time: number, deadline: number, inter
   return (time - deadline >= interval ? time : deadline) + interval;
 }
 
+export function animationFrameInterval(previous: number, renderTime: number): number {
+  const target = Math.max(1000 / 30, renderTime * 1.5);
+  return target > previous ? target : Math.max(target, previous * 0.8);
+}
+
 export function formatRotationTime(speed: number): string {
   const totalSeconds = Math.round(ANIMATION_CYCLE_SECONDS / speed);
   const hours = Math.floor(totalSeconds / 3600);

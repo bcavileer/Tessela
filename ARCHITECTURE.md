@@ -31,7 +31,7 @@ This is a full-stack TypeScript web application that allows users to create and 
 
 ### Performance Architecture
 - **Double Buffering**: Static scenes use a padded off-screen buffer for smooth panning. When animation effects are selected, the buffer is viewport-sized and panning re-renders as needed.
-- **Animation**: Playback caches generated geometry and draws into a single viewport-sized buffer at up to 30 FPS, falling back to 20 for heavier frames. Conservative tile limits and a frame-time budget pause overly expensive scenes with a warning.
+- **Animation**: Playback caches generated geometry and draws into a single viewport-sized buffer at up to 30 FPS, adapting frame pacing to rendering cost without automatically pausing dense scenes.
 - **Smart Rendering**: Separates expensive tile computation from fast pixel copying operations
 - **Idle Detection**: Automatic FPS counter reset to 0 after 500ms of inactivity with visual indicator
 - **Static rendering**: Blits are throttled to at most 60 FPS
